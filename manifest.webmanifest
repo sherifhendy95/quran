@@ -1,11 +1,11 @@
 {
   "name": "المصحف الشريف برواية حفص عن عاصم",
   "short_name": "المصحف",
-  "description": "المصحف بالرسم العثماني مع ورد يومي والتفسير الميسر، ويعمل دون إنترنت",
+  "description": "المصحف بالرسم العثماني مع ورد يومي والتفسير الميسر ومعاني الكلمات، ويعمل دون إنترنت",
   "lang": "ar", "dir": "rtl",
   "id": "./", "start_url": "./", "scope": "./",
   "display": "standalone",
-  "background_color": "#0e4a50", "theme_color": "#0e4a50",
+  "background_color": "#223a66", "theme_color": "#223a66",
   "categories": ["books", "education"],
   "icons": [
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },

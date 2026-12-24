@@ -1,10 +1,10 @@
 // يحفظ التطبيق كاملًا على الجهاز. VERSION يكتبه tools/release.mjs من محتوى الملفات
-const VERSION = '211f629f73';
+const VERSION = 'a16e9b72e6';
 const CACHE = `mushaf-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/link.js', 'js/summary.js', 'js/sync.js', 'js/quran.js', 'js/reader.js', 'js/sheet.js', 'js/store.js', 'js/ui.js', 'js/wird.js',
-  'data/quran.json', 'data/tafsir.json',
+  'data/quran.json', 'data/tafsir.json', 'data/words.json',
   'fonts/UthmanicHafs-v3.ttf', 'fonts/readex-pro-arabic-wght-normal.woff2', 'fonts/readex-pro-latin-wght-normal.woff2', 'fonts/noto-naskh-arabic-arabic-wght-normal.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
 ];
