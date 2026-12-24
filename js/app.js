@@ -286,7 +286,7 @@ async function worker() {
     const had = Boolean(navigator.serviceWorker.controller);
     const reg = await navigator.serviceWorker.register('sw.js');
     const offer = w => toast('يتوفر تحديث للتطبيق', { label: 'حدّث الآن', run: () => w.postMessage('update') });
-    if (reg.waiting && had) offer(reg.waiting);
+    if (reg.waiting && had) reg.waiting.postMessage('update'); // تحديث نزل في مرة سابقة: يُطبّق عند الفتح
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
       w?.addEventListener('statechange', () => {

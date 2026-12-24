@@ -5,6 +5,7 @@ import { $, $$, esc, toast, theme, dialog } from './ui.js';
 
 const box = $('#slides'), root = $('#reader');
 const { ar, PAGE_EM, TOTAL_PAGES } = K;
+const BIG_TWO = 700;
 let spread = false, big = false, slides = [], cur = 0, page = 1, active = false, pulse = null;
 let selected = null, onAyah = () => {}, onTurn = () => {};
 let elapsed = 0, handled = false, posDone = false, last = 0;
@@ -104,7 +105,9 @@ function layout() {
   const pad = w < 600 ? 12 : 44, vpad = w < 600 ? 10 : 44;
   const byH = (h - vpad) / 15 / 1.72;
   const side = w < 900 ? 10 : 28, twoW = (w / 2 - side * 2 - (w < 900 ? 0 : 16)) / PAGE_EM, mode = S.settings.pages;
-  spread = !big && (mode === 'auto' ? w > h * 1.2 && Math.min(byH, twoW) >= 17 : mode === 'two');
+  // الخط الكبير يحتاج شاشة عريضة ليتسع لصفحتين
+  spread = big ? mode === 'two' && w >= BIG_TWO : mode === 'auto' ? w > h * 1.2 && Math.min(byH, twoW) >= 17 : mode === 'two';
+  root.style.setProperty('--bw', `${Math.min(700, spread ? w / 2 - side * 2 - 1 : w - 36)}px`);
   const byW = spread ? twoW : (w - pad * 2) / PAGE_EM;
   let fs = Math.min(byH, byW), lh;
   // الشاشة القصيرة: خط أوضح مع تمرير رأسي بدل تصغير الصفحة كلها
@@ -154,7 +157,7 @@ export function chrome() {
   mk.classList.toggle('on', marked); mk.setAttribute('aria-pressed', marked);
   mk.setAttribute('aria-label', marked && ps.length === 1 ? 'إزالة علامة الصفحة' : 'ضع علامة على الصفحة'); mk.title = mk.getAttribute('aria-label');
   const pg = $('#r-pages');
-  pg.hidden = big; pg.setAttribute('aria-label', spread ? 'عرض صفحة واحدة' : 'عرض صفحتين'); pg.title = pg.getAttribute('aria-label');
+  pg.setAttribute('aria-label', spread ? 'عرض صفحة واحدة' : 'عرض صفحتين'); pg.title = pg.getAttribute('aria-label');
   pg.querySelector('use').setAttribute('href', spread ? '#i-one' : '#i-two');
   const dark = document.documentElement.dataset.theme === 'dark', b = $('#r-theme');
   b.setAttribute('aria-label', dark ? 'الوضع النهاري' : 'الوضع الليلي'); b.title = b.getAttribute('aria-label');
@@ -308,6 +311,7 @@ export function setup(handlers) {
   $('#r-mark').onclick = askMark;
   $('#r-pages').onclick = () => {
     const keep = currentPages().includes(S.pos?.page) ? S.pos.page : currentPages()[0];
+    if (big && box.clientWidth < BIG_TWO) set('view', 'mushaf'); // لا تتسع الشاشة لصفحتين بخط كبير
     set('pages', spread ? 'one' : 'two'); page = keep; layout(); resetTimer();
     if (spread && box.clientWidth < 600) toast('أدر الهاتف بالعرض لتكبر الصفحتان');
   };
