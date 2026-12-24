@@ -19,11 +19,15 @@
     try { t = JSON.parse(localStorage.getItem('mushaf.v1')).settings.theme || t; } catch (e) {}
     if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.dataset.theme = t;
+    // iOS وiPadOS 26 يضعان ضبابًا فوق أعلى التطبيق المثبّت؛ الشريط .edge يبقيه بعيدًا عن المحتوى
+    var app = navigator.standalone === true, pad = navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) >= 700 && navigator.standalone !== undefined;
+    if (app || pad) document.documentElement.dataset.ios = pad ? (app ? 'pad-app' : 'pad') : 'phone-app';
   })();
 </script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div class="edge" aria-hidden="true"></div>
 <nav class="nav" aria-label="الأقسام">
   <a href="#/" data-nav="home"><svg><use href="#i-day"/></svg><span>اليوم</span></a>
   <a href="#/m" data-nav="m"><svg><use href="#i-book"/></svg><span>المصحف</span></a>
