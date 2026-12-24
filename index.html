@@ -37,6 +37,8 @@
   <header class="rbar">
     <a class="ib rhome" href="#/" aria-label="اليوم"><svg><use href="#i-day"/></svg></a>
     <a class="rtitle" href="#/i"><b id="r-surah"></b><span id="r-juz"></span></a>
+    <button class="ib" id="r-mark" type="button" aria-pressed="false"><svg><use href="#i-mark"/></svg></button>
+    <button class="ib" id="r-pages" type="button"><svg><use href="#i-two"/></svg></button>
     <button class="ib" id="r-view" type="button"><svg><use href="#i-text"/></svg></button>
     <button class="ib" id="r-theme" type="button"><svg><use href="#i-moon"/></svg></button>
   </header>
@@ -44,6 +46,15 @@
   <button class="turn next" id="r-next" type="button" aria-label="الصفحة التالية"><svg><use href="#i-left"/></svg></button>
   <button class="turn prev" id="r-prev" type="button" aria-label="الصفحة السابقة"><svg><use href="#i-right"/></svg></button>
   <footer class="rfoot">
+    <div class="scrub" role="group" aria-label="التنقل بالأحزاب والصفحات">
+      <button type="button" class="hz" id="r-hprev"></button>
+      <div class="track">
+        <svg id="r-ticks" viewBox="0 0 603 20" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <input type="range" id="r-range" min="1" max="604" step="1" value="1" aria-label="الصفحة">
+        <output id="r-bubble" class="bubble" hidden></output>
+      </div>
+      <button type="button" class="hz" id="r-hnext"></button>
+    </div>
     <button class="readbtn" id="r-read" type="button" aria-pressed="false">
       <svg viewBox="0 0 24 24" class="ring"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="10" class="arc" pathLength="1"/><path d="M7.5 12.4l3 3 6-6.6"/></svg>
       <span id="r-readlabel"></span>
@@ -86,6 +97,8 @@
     <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.500 6l6 6-6 6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
     <symbol id="i-mark" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
+    <symbol id="i-one" viewBox="0 0 24 24"><path d="M6.500 4h11v16h-11zM9.500 8.500h5M9.500 12h5M9.500 15.500h5"/></symbol>
+    <symbol id="i-two" viewBox="0 0 24 24"><path d="M3 5h9v14H3zM12 5h9v14h-9zM5.500 9H9.500M5.500 12.500H9.500M14.500 9h4M14.500 12.500h4"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.500-5.800 6.500-11A6.500 6.500 0 0 0 5.500 10c0 5.200 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.200"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10v11H9zM15 9V4H5v11h4"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.500L12 4l4 3.500M6 11H5v9h14v-9h-1"/></symbol>
