@@ -18,7 +18,8 @@ export const theme = {
   apply() {
     const t = S.settings.theme === 'auto' ? (system.matches ? 'dark' : 'light') : S.settings.theme;
     document.documentElement.dataset.theme = t;
-    $('meta[name=theme-color]').content = t === 'dark' ? '#0a1a1e' : '#0e4a50';
+    document.documentElement.dataset.look = S.settings.look;
+    $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--petrol').trim();
   },
   toggle() { set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); this.apply(); },
 };

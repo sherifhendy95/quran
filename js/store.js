@@ -4,7 +4,7 @@ import { dayKey, wirdFor, newKhatma } from './wird.js';
 const KEY = 'mushaf.v1';
 const defaults = () => ({
   v: 1,
-  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', big: 32, tafsir: 19, count: 'turn', awake: true, reminder: '20:00' },
+  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', big: 32, tafsir: 19, count: 'turn', turn: 'paper', look: 'gold', tab: 'tafsir', awake: true, reminder: '20:00' },
   pos: null,        // آخر صفحة عُرضت: { page }
   stop: null,       // آخر موضع وضعه القارئ: { kind: 'stop' | 'mark', p, a, passed }
   marks: [],        // آيات: [{ a, t }]

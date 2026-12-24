@@ -1,6 +1,6 @@
 // بيانات المصحف: النص والصفحات والأجزاء والبحث
 export const TOTAL_PAGES = 604;
-export const PAGE_EM = 17.6; // عرض سطر المصحف بوحدة em
+export const PAGE_EM = 16.2; // عرض سطر المصحف بوحدة em
 export const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 export const latin = s => String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 
@@ -65,6 +65,21 @@ export const hizbOfAyah = a => (floorIndex(Q.quarters, a) >> 2) + 1;
 export function ayahOnPage(p) {
   const a = firstAyahOn(p);
   return Q.ayahs[a] < Q.pages[p - 1] && a < 6235 && pageOf(a + 1) === p ? a + 1 : a;
+}
+
+// ربع يبدأ في هذه الصفحة، كما يُكتب في هامش المصحف
+export function quarterOn(p) {
+  const from = Q.pages[p - 1], to = Q.pages[p] ?? words.length, i = Q.quarters.findIndex(a => Q.ayahs[a] >= from && Q.ayahs[a] < to);
+  return i < 0 ? null : `${['', 'ربع ', 'نصف ', 'ثلاثة أرباع '][i % 4]}الحزب ${ar((i >> 2) + 1)}`;
+}
+
+let wordsPromise;
+export function loadWords() {
+  wordsPromise ??= fetch('data/words.json').then((r) => {
+    if (!r.ok) throw new Error(`words.json ${r.status}`);
+    return r.json();
+  }).catch((e) => { wordsPromise = null; throw e; });
+  return wordsPromise;
 }
 
 export function loadTafsir() {
