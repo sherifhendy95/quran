@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>المصحف الشريف برواية حفص عن عاصم</title>
+<meta name="description" content="المصحف الشريف بالرسم العثماني برواية حفص عن عاصم، مع ورد يومي ومتابعة للختمة والتفسير الميسر، ويعمل دون إنترنت.">
+<meta name="theme-color" content="#0e4a50">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="المصحف">
+<link rel="preload" href="fonts/UthmanicHafs-v3.ttf" as="font" type="font/ttf" crossorigin>
+<script>
+  // قبل رسم الصفحة، حتى لا تومض بالوضع الخطأ
+  (function () {
+    var t = 'auto';
+    try { t = JSON.parse(localStorage.getItem('mushaf.v1')).settings.theme || t; } catch (e) {}
+    if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<nav class="nav" aria-label="الأقسام">
+  <a href="#/" data-nav="home"><svg><use href="#i-day"/></svg><span>اليوم</span></a>
+  <a href="#/m" data-nav="m"><svg><use href="#i-book"/></svg><span>المصحف</span></a>
+  <a href="#/i" data-nav="i"><svg><use href="#i-list"/></svg><span>الفهرس</span></a>
+  <a href="#/s" data-nav="s"><svg><use href="#i-gear"/></svg><span>الإعدادات</span></a>
+</nav>
+
+<main id="view" tabindex="-1"><p class="boot">يُفتح المصحف…</p></main>
+
+<section id="reader" class="reader" hidden aria-label="المصحف">
+  <header class="rbar">
+    <a class="ib rhome" href="#/" aria-label="اليوم"><svg><use href="#i-day"/></svg></a>
+    <a class="rtitle" href="#/i"><b id="r-surah"></b><span id="r-juz"></span></a>
+    <button class="ib" id="r-view" type="button"><svg><use href="#i-text"/></svg></button>
+    <button class="ib" id="r-theme" type="button"><svg><use href="#i-moon"/></svg></button>
+  </header>
+  <div class="slides" id="slides" tabindex="0" aria-label="صفحات المصحف"></div>
+  <button class="turn next" id="r-next" type="button" aria-label="الصفحة التالية"><svg><use href="#i-left"/></svg></button>
+  <button class="turn prev" id="r-prev" type="button" aria-label="الصفحة السابقة"><svg><use href="#i-right"/></svg></button>
+  <footer class="rfoot">
+    <button class="readbtn" id="r-read" type="button" aria-pressed="false">
+      <svg viewBox="0 0 24 24" class="ring"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="10" class="arc" pathLength="1"/><path d="M7.5 12.4l3 3 6-6.6"/></svg>
+      <span id="r-readlabel"></span>
+    </button>
+    <button class="pageno" id="r-page" type="button"></button>
+    <span class="rwird" id="r-wird"></span>
+  </footer>
+</section>
+
+<aside id="sheet" class="sheet" hidden role="dialog" aria-labelledby="t-title">
+  <div class="grab" id="t-grab" aria-hidden="true"></div>
+  <header>
+    <h2 id="t-title"></h2>
+    <button class="ib" id="t-prev" type="button" aria-label="الآية السابقة"><svg><use href="#i-right"/></svg></button>
+    <button class="ib" id="t-next" type="button" aria-label="الآية التالية"><svg><use href="#i-left"/></svg></button>
+    <button class="ib" id="t-close" type="button" aria-label="إغلاق"><svg><use href="#i-x"/></svg></button>
+  </header>
+  <div class="sbody" id="t-body" tabindex="-1"></div>
+  <footer>
+    <button type="button" id="t-mark"><svg><use href="#i-mark"/></svg><span>علامة</span></button>
+    <button type="button" id="t-stop"><svg><use href="#i-pin"/></svg><span>توقفت هنا</span></button>
+    <button type="button" id="t-copy"><svg><use href="#i-copy"/></svg><span>نسخ</span></button>
+    <button type="button" id="t-share"><svg><use href="#i-share"/></svg><span>مشاركة</span></button>
+  </footer>
+</aside>
+
+<dialog id="dlg" class="dlg"></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-day" viewBox="0 0 24 24"><path d="M4 11.5L12 4l8 7.5V20h-5.5v-5h-5v5H4z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 4.8v13.4C7 18 10 18.500 12 20c2-1.500 5-2 8.500-1.800V4.800C17 4.500 14 5 12 6.500zM12 6.500V20"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M20 6H9M20 12H9M20 18H9M5 6h.01M5 12h.01M5 18h.01"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.500 14.200A8 8 0 0 1 9.800 4.500a8 8 0 1 0 9.700 9.700z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M3 18L8 6l5 12M4.700 14h6.600M15 18l3-7 3 7M16 15.600h4"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.500 6l-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.500 6l6 6-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s6.500-5.800 6.500-11A6.500 6.500 0 0 0 5.500 10c0 5.200 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.200"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h10v11H9zM15 9V4H5v11h4"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.500L12 4l4 3.500M6 11H5v9h14v-9h-1"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.600-4.600"/></symbol>
+    <!-- إطار عنوان السورة: مرسوم على عرض السطر كاملًا -->
+    <symbol id="frame" viewBox="0 0 1760 180" preserveAspectRatio="none">
+      <path class="f1" d="M10 10H1750V170H10z"/>
+      <path class="f2" d="M250 90L300 24H1460L1510 90L1460 156H300z"/>
+      <g class="f3">
+        <path d="M130 30l17.600 17.600H172v24.800L189.600 90 172 107.600V132h-24.400L130 150l-17.600-18H88v-24.400L70.400 90 88 72.400V47.600h24.400z"/><circle cx="130" cy="90" r="20"/>
+        <path d="M1630 30l17.600 17.600H1672v24.800L1689.600 90 1672 107.600V132h-24.400L1630 150l-17.600-18H1588v-24.400L1570.400 90 1588 72.400V47.600h24.400z"/><circle cx="1630" cy="90" r="20"/>
+        <path d="M22 22h36L22 58zM22 158h36L22 122zM1738 22h-36l36 36zM1738 158h-36l36-36z"/>
+        <path d="M205 90l18-24 18 24-18 24zM1519 90l18-24 18 24-18 24z"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
