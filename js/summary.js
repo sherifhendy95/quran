@@ -1,0 +1,44 @@
+// أين وصل القارئ: لزر «أكمل الورد»، وللملخص المكتوب في ملف الربط
+import * as K from './quran.js';
+import { S, wird, today } from './store.js';
+import { wirdFor, addDays, streak, TOTAL } from './wird.js';
+
+// موضع التوقف أو العلامة أولًا، ما لم يصفح القارئ صفحته بعد وضعها.
+// وإلا فالصفحة التي وصل إليها إن كانت من الورد ولم تُقرأ، ثم أول صفحة باقية
+export const pendingStop = () => Boolean(S.stop && !S.stop.passed);
+export const stopAyah = () => S.stop.a ?? K.ayahOnPage(S.stop.p);
+export function goalAyah(w) {
+  if (pendingStop()) return stopAyah();
+  const p = w.pages.includes(S.pos?.page) && !w.done.includes(S.pos.page) ? S.pos.page : w.next;
+  return p && K.ayahOnPage(p);
+}
+
+const place = a => `سورة ${K.Q.surahs[K.surahOf(a)].name.normalize('NFC').replace(/[\u064b-\u0652\u0670\u06e1\u0653]/g, '')}، الآية ${K.numberOf(a)}، الحزب ${K.hizbOfAyah(a)}، صفحة ${K.pageOf(a)}`;
+const span = p => (p.length ? `من صفحة ${p[0]} إلى صفحة ${p.at(-1)} (${p.length} صفحة)` : 'لا شيء');
+
+export function rows(now = new Date()) {
+  const t = today(), w = wird(), out = [['آخر تحديث', `${t} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`]];
+  const add = (k, v) => out.push([k, String(v)]);
+  add(S.stop?.kind === 'mark' ? 'موضع التوقف (علامة صفحة)' : 'موضع التوقف', S.stop ? place(stopAyah()) : 'لم يُحدد');
+  if (S.pos) add('آخر صفحة فتحها', place(K.ayahOnPage(S.pos.page)));
+  if (w?.khatmaDone) add('الختمة', 'اكتملت');
+  else if (w) {
+    add(`ورد يوم ${t}`, span(w.pages));
+    add('قرأ من ورد اليوم', `${w.done.length} من ${w.pages.length} صفحة`);
+    add('الباقي من ورد اليوم', `${w.pages.length - w.done.length} صفحة`);
+    add('اكتمل ورد اليوم', w.complete ? 'نعم' : 'لا');
+    if (w.next) add('يكمل الورد من', place(goalAyah(w)));
+    add(`الورد يوم ${addDays(t, 1)} إن لم يقرأ المزيد`, span(wirdFor(S.khatma, addDays(t, 1)).pages));
+    add('الختمة', `قرأ ${w.readCount} من ${TOTAL} صفحة (${Math.floor(w.readCount / TOTAL * 100)}%)`);
+    add('الختم المتوقع', w.finish);
+    add('خطة الورد', S.khatma.plan.mode === 'days' ? `ختمة في ${S.khatma.plan.days} يومًا` : `${S.khatma.plan.pages} صفحات كل يوم`);
+  } else add('الختمة', 'لا توجد ختمة حاليًا');
+  add('أيام متتالية أتم فيها الورد', streak(S.log, t));
+  const marks = [...S.pageMarks.map(m => ({ a: K.ayahOnPage(m.p), t: m.t })), ...S.marks].sort((x, y) => y.t - x.t).slice(0, 10);
+  marks.forEach((m, i) => add(`علامة ${i + 1}`, place(m.a)));
+  for (let i = 0; i < 14; i++) {
+    const k = addDays(t, -i), l = S.log[k];
+    if (l?.r.length) add(`سجل ${k}`, `${l.r.length} صفحة${l.d ? '، أتم الورد' : ''}`);
+  }
+  return out;
+}

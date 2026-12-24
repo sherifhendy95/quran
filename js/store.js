@@ -12,6 +12,8 @@ const defaults = () => ({
   khatma: null,
   log: {},          // { '2026-01-31': { r: [صفحات], d: 1 } }
   finished: [],     // [{ start, end }]
+  // أوقات آخر تغيير، للدمج بين الأجهزة
+  kt: 0, stopT: 0, posT: 0, gone: {},
 });
 
 export let S = read();
@@ -26,6 +28,7 @@ function merge(raw) {
     if (raw.pos?.ayah != null) out.stop = { kind: 'stop', p: raw.pos.page, a: raw.pos.ayah };
     else if (raw.pageMarks?.[0]) out.stop = { kind: 'mark', p: raw.pageMarks[0].p, a: null };
   }
+  if (raw?.khatma && !raw.kt) out.kt = Date.parse(raw.khatma.start) || 1;
   return out;
 }
 function read() {
@@ -42,16 +45,17 @@ addEventListener('storage', (e) => { if (e.key === KEY) { S = read(); for (const
 export const today = () => dayKey();
 export const wird = () => (S.khatma ? wirdFor(S.khatma, today()) : null);
 
-export function startKhatma(plan, startPage) { S.khatma = newKhatma(plan, startPage, today()); save(); }
+export function startKhatma(plan, startPage) { S.khatma = newKhatma(plan, startPage, today()); S.kt = Date.now(); save(); }
+export function cancelKhatma() { S.khatma = null; S.kt = Date.now(); save(); }
 export function changePlan(plan) {
   // تغيير الخطة لا يمس الصفحات المقروءة، ويبدأ عدّ الأيام من اليوم
-  S.khatma.plan = plan; S.khatma.start = today();
+  S.khatma.plan = plan; S.khatma.start = today(); S.khatma.planT = Date.now();
   let first = 1; while (first < 604 && S.khatma.read[first]) first++;
   S.khatma.startPage = first; syncDone(); save();
 }
 export function closeKhatma() {
   S.finished.push({ start: S.khatma.first ?? S.khatma.start, end: today() });
-  S.khatma = null; save();
+  cancelKhatma();
 }
 
 export const isRead = p => Boolean(S.khatma?.read[p] !== undefined || S.log[today()]?.r.includes(p));
@@ -65,48 +69,54 @@ function syncDone() {
 // يعيد true إن اكتمل ورد اليوم بهذه القراءة
 export function markRead(pages) {
   const t = today(), was = S.log[t]?.d;
-  S.log[t] ??= { r: [] };
+  const now = Date.now(), day = S.log[t] ??= { r: [] };
   for (const p of pages) {
-    if (!S.log[t].r.includes(p)) S.log[t].r.push(p);
-    if (S.khatma && S.khatma.read[p] === undefined) S.khatma.read[p] = t;
+    if (!day.r.includes(p)) { day.r.push(p); (day.c ??= {})[p] = now; }
+    if (S.khatma && S.khatma.read[p] === undefined) { S.khatma.read[p] = t; (S.khatma.ch ??= {})[p] = now; }
   }
   if (S.stop && pages.includes(S.stop.p)) S.stop.passed = true;
   syncDone(); save();
   return !was && Boolean(S.log[t].d);
 }
 export function unmarkRead(pages) {
-  const t = today();
+  const t = today(), now = Date.now(), day = S.log[t];
   for (const p of pages) {
-    if (S.log[t]) S.log[t].r = S.log[t].r.filter(x => x !== p);
-    if (S.khatma) delete S.khatma.read[p];
+    if (day) { day.r = day.r.filter(x => x !== p); (day.c ??= {})[p] = now; }
+    if (S.khatma) { delete S.khatma.read[p]; (S.khatma.ch ??= {})[p] = now; }
   }
   syncDone(); save();
 }
 
 export function setPos(page) {
   if (S.pos?.page === page) return;
-  S.pos = { page }; save();
+  S.pos = { page }; S.posT = Date.now(); save();
 }
 export const isStop = a => S.stop?.kind === 'stop' && S.stop.a === a;
-export function setStop(stop) { S.stop = stop; save(); }
+export function setStop(stop) { S.stop = stop; S.stopT = Date.now(); save(); }
 export const isMarked = a => S.marks.some(m => m.a === a);
 export function toggleMark(a) {
+  if (isMarked(a)) S.gone[`a${a}`] = Date.now();
   S.marks = isMarked(a) ? S.marks.filter(m => m.a !== a) : [{ a, t: Date.now() }, ...S.marks];
   save(); return isMarked(a);
 }
 export const isPageMarked = p => S.pageMarks.some(m => m.p === p);
 export function togglePageMark(p, a) {
+  if (isPageMarked(p)) S.gone[`p${p}`] = Date.now();
   S.pageMarks = isPageMarked(p) ? S.pageMarks.filter(m => m.p !== p) : [{ p, t: Date.now() }, ...S.pageMarks];
   // العلامة الجديدة هي موضع المتابعة، وإزالتها تزيله
-  if (isPageMarked(p)) S.stop = { kind: 'mark', p, a };
-  else if (S.stop?.kind === 'mark' && S.stop.p === p) S.stop = null;
+  if (isPageMarked(p)) { S.stop = { kind: 'mark', p, a }; S.stopT = Date.now(); }
+  else if (S.stop?.kind === 'mark' && S.stop.p === p) { S.stop = null; S.stopT = Date.now(); }
   save(); return isPageMarked(p);
 }
+// حالة قادمة من المزامنة؛ الإعدادات تبقى خاصة بكل جهاز
+export function applyState(state) { S = merge({ ...state, settings: S.settings }); syncDone(); save(); }
 export function set(name, value) { S.settings[name] = value; save(); }
 
 export const exportJSON = () => JSON.stringify({ app: 'mushaf', ...S }, null, 1);
 export function importJSON(text) {
   const raw = JSON.parse(text);
   if (raw?.app !== 'mushaf' || raw.v !== 1 || !Array.isArray(raw.marks) || typeof raw.log !== 'object') throw new Error('format');
-  delete raw.app; S = merge(raw); save();
+  delete raw.app; S = merge(raw);
+  S.kt = S.stopT = Date.now(); // الاستعادة اختيار صريح، فتغلب ما على الأجهزة الأخرى
+  save();
 }

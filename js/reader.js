@@ -285,8 +285,9 @@ document.addEventListener('visibilitychange', () => { if (active) { wake(!docume
 
 export function enter() {
   root.hidden = false; active = true; last = performance.now();
-  layout(); paintStop(); for (const el of $$('[data-on]', box)) ribbons(el); resetTimer(); showPulse(); wake(true); K.loadTafsir().catch(() => {});
+  layout(); repaint(); resetTimer(); showPulse(); wake(true); K.loadTafsir().catch(() => {});
 }
+export function repaint() { chrome(); paintStop(); for (const el of $$('[data-on]', box)) ribbons(el); }
 export function leave() {
   // لا صفحة بعد الأخيرة تُصفح إليها، فتُحسب عند الخروج منها
   if (active && slides.length && cur === slides.length - 1) turned(cur);

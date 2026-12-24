@@ -1,6 +1,8 @@
 import * as K from './quran.js';
-import { S, onChange, startKhatma, changePlan, closeKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
+import { S, onChange, startKhatma, changePlan, closeKhatma, cancelKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
 import { addDays, streak, TOTAL } from './wird.js';
+import { goalAyah, pendingStop } from './summary.js';
+import * as L from './link.js';
 import * as R from './reader.js';
 import * as T from './sheet.js';
 import { $, $$, esc, toast, theme, dialog, download, hideToast } from './ui.js';
@@ -67,11 +69,7 @@ function marksHTML() {
 function wirdHTML(w) {
   if (w.khatmaDone) return `<section class="wird done"><h2>أتممت الختمة</h2><p>قرأت المصحف كاملًا، تقبّل الله منك وجعله حجة لك.</p><button class="btn" id="h-again" type="button">ابدأ ختمة جديدة</button></section>`;
   const left = w.pages.length - w.done.length;
-  // موضع التوقف أو العلامة أولًا، ما لم يصفح القارئ صفحته بعد وضعها
-  const here = S.stop && !S.stop.passed;
-  // وإلا فالصفحة التي وصل إليها إن كانت من الورد ولم تُقرأ، ثم أول صفحة باقية
-  const reached = w.pages.includes(S.pos?.page) && !w.done.includes(S.pos.page) ? S.pos.page : w.next;
-  const goal = here ? S.stop.a ?? K.ayahOnPage(S.stop.p) : reached && K.ayahOnPage(reached);
+  const here = pendingStop(), goal = goalAyah(w);
   return `<section class="wird${w.complete ? ' done' : ''}">
     <h2>${w.complete ? 'أتممت ورد اليوم' : 'ورد اليوم'}</h2>
     <p>${range(w.pages)}، ${w.complete ? 'تقبّل الله منك' : w.done.length ? `بقي ${pagesN(left)}` : pagesN(w.pages.length)}</p>
@@ -234,7 +232,8 @@ async function settings() {
       <p id="s-off" role="status">يُفحص…</p>
       ${standalone ? '<p class="muted">التطبيق مثبّت على هذا الجهاز.</p>' : installEvent ? '<button class="btn" type="button" id="s-install">ثبّت التطبيق</button>'
       : `<p class="muted">${ios ? 'للتثبيت على الآيفون: افتح الصفحة في Safari، اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».' : 'للتثبيت: افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'}</p>`}</section>
-    <section><h2>نسخة احتياطية</h2><p class="muted">ختمتك وعلاماتك محفوظة على هذا الجهاز فقط. احفظ نسخة لتنقلها إلى جهاز آخر.</p>
+    <section id="s-link"></section>
+    <section><h2>نسخة احتياطية</h2><p class="muted">ختمتك وعلاماتك محفوظة على هذا الجهاز. احفظ نسخة منها، أو انقلها إلى جهاز آخر.</p>
       <div class="acts"><button class="btn quiet" type="button" id="s-exp">احفظ نسخة</button><button class="btn quiet" type="button" id="s-imp">استعد نسخة</button><input type="file" id="s-file" accept="application/json,.json" hidden></div></section>
     <section><h2>المصادر</h2><p class="muted">نص المصحف وخطه: مجمع الملك فهد لطباعة المصحف الشريف، برواية حفص عن عاصم، بترقيم مصحف المدينة وصفحاته. التفسير: التفسير الميسر، إعداد نخبة من العلماء، الصادر عن المجمع نفسه. هذا التطبيق عمل مستقل وليس من إصدار المجمع.</p></section></div>`;
   const root = $('.settings', view);
@@ -247,13 +246,35 @@ async function settings() {
   $('#s-time').onchange = e => set('reminder', e.target.value || '20:00');
   $('#s-ics').onclick = reminder;
   const plan = $('#s-plan'); if (plan) plan.onclick = () => dialog(planForm(true), d => bindPlan(d, (p) => { changePlan(p); d.close(); toast('حُفظت الخطة'); settings(); }));
-  const reset = $('#s-reset'); if (reset) reset.onclick = () => dialog('<h2>إلغاء الختمة الحالية؟</h2><p>تُمسح الصفحات المقروءة في هذه الختمة. علاماتك وسجل أيامك يبقيان.</p><div class="acts"><button class="btn danger" type="button" id="d-ok">ألغِ الختمة</button><button class="btn quiet" type="button" data-close>إبقاء الختمة</button></div>', (d) => { $('#d-ok').onclick = () => { S.khatma = null; set('count', S.settings.count); d.close(); toast('أُلغيت الختمة'); settings(); }; });
+  const reset = $('#s-reset'); if (reset) reset.onclick = () => dialog('<h2>إلغاء الختمة الحالية؟</h2><p>تُمسح الصفحات المقروءة في هذه الختمة. علاماتك وسجل أيامك يبقيان.</p><div class="acts"><button class="btn danger" type="button" id="d-ok">ألغِ الختمة</button><button class="btn quiet" type="button" data-close>إبقاء الختمة</button></div>', (d) => { $('#d-ok').onclick = () => { cancelKhatma(); d.close(); toast('أُلغيت الختمة'); settings(); }; });
   const inst = $('#s-install'); if (inst) inst.onclick = async () => { installEvent.prompt(); await installEvent.userChoice; installEvent = null; settings(); };
   $('#s-exp').onclick = () => download(`mushaf-${today()}.json`, 'application/json', exportJSON());
   $('#s-imp').onclick = () => $('#s-file').click();
   $('#s-file').onchange = async (e) => { try { importJSON(await e.target.files[0].text()); theme.apply(); toast('استُعيدت النسخة'); settings(); } catch { toast('الملف ليس نسخة احتياطية من هذا التطبيق'); } };
+  linkSection();
   const off = $('#s-off'), ready = await offlineReady();
   if (off.isConnected) off.textContent = ready ? 'المصحف والتفسير محفوظان على جهازك، ويعملان دون إنترنت.' : 'لم يكتمل حفظ المصحف على جهازك بعد. أبقِ الصفحة مفتوحة مع اتصال بالإنترنت.';
+}
+// الربط بملف Google Sheet
+function linkSection() {
+  const box = $('#s-link'); if (!box) return;
+  const i = L.info(), errors = { key: 'الرابط لم يعد صالحًا. انسخه من جديد من تبويب «الربط».', offline: 'لا يوجد اتصال. ستُرسل التغييرات حين يعود.', error: 'تعذّر الوصول إلى الملف. ستُعاد المحاولة تلقائيًا.' };
+  const when = i.at ? new Intl.DateTimeFormat('ar-u-nu-arab', { dateStyle: 'medium', timeStyle: 'short' }).format(i.at) : '';
+  box.innerHTML = `<h2>الربط التلقائي</h2>${L.linked()
+    ? `<p role="status">${i.busy ? 'تجري المزامنة…' : errors[i.status] ?? `مربوط. آخر مزامنة ${when}.`}</p>
+      <p class="muted">تقدّمك يُكتب في ملف Google Sheet الخاص بك، ويصل إلى أجهزتك المربوطة به.</p>
+      <div class="acts"><button class="btn quiet" type="button" id="l-now"${i.busy ? ' disabled' : ''}>زامن الآن</button><button class="btn quiet danger" type="button" id="l-off">افصل هذا الجهاز</button></div>`
+    : `<p class="muted">يكتب التطبيق موضع توقفك ووردك في ملف Google Sheet تملكه، فيقرؤه Claude، وتتزامن أجهزتك. الصق رابط الربط من تبويب «الربط» في الملف.</p>
+      <form id="l-form" class="linkform"><input id="l-url" type="url" dir="ltr" autocomplete="off" required aria-label="رابط الربط" placeholder="https://script.google.com/…"><button class="btn">اربط</button></form>`}`;
+  const form = $('#l-form'), now = $('#l-now'), off = $('#l-off');
+  if (form) form.onsubmit = async (e) => {
+    e.preventDefault(); const b = $('button', form); b.disabled = true; b.textContent = 'يُربط…';
+    const err = await L.connect($('#l-url').value);
+    toast(err ? { format: 'هذا ليس رابط الربط. انسخه كاملًا من تبويب «الربط».', key: 'المفتاح في الرابط غير صحيح.', offline: 'لا يوجد اتصال بالإنترنت.' }[err] ?? 'تعذّر الوصول إلى الملف. تأكد من نشر السكربت.' : 'تم الربط، تقدّمك يُحفظ في ملفك الآن');
+    if (!err) linkSection(); else if (b.isConnected) { b.disabled = false; b.textContent = 'اربط'; }
+  };
+  if (now) now.onclick = () => L.sync();
+  if (off) off.onclick = () => { L.disconnect(); toast('فُصل هذا الجهاز، وبياناته باقية عليه'); };
 }
 async function offlineReady() {
   try { return Boolean(navigator.serviceWorker?.controller && await caches.match('data/tafsir.json') && await caches.match('data/quran.json')); } catch { return false; }
@@ -340,8 +361,13 @@ async function start() {
   });
   onChange(() => { if (saveFailed()) toast('تعذّر الحفظ على هذا الجهاز، وقد تفقد متابعة الورد'); });
   addEventListener('hashchange', route);
+  L.onSync((changed) => {
+    if (shown === 's' && !$('#l-url')?.value) linkSection();
+    if (!changed) return;
+    if (shown === 'home') home(); else if (shown === 'm') R.repaint();
+  });
   let day = today();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== day) { day = today(); if (shown === 'home') home(); } });
-  route(); worker();
+  route(); worker(); L.start();
 }
 start();
