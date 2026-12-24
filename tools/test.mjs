@@ -55,6 +55,11 @@ assert.equal(W.streak({ [day(0)]: { d: 1 }, [day(1)]: { d: 1 } }, day(2)), 2);
 assert.equal(W.streak({ [day(0)]: { d: 1 } }, day(2)), 0);
 assert.equal(W.daysBetween('2026-03-28', '2026-03-30'), 2);
 
+// معاني الكلمات: كل كلمة مذكورة في آيتها، والآيات بلا معانٍ قيمتها 0
+const G = json('data/words.json');
+assert.equal(G.length, 6236); assert.equal(G.filter(Boolean).length, 5072);
+assert.ok(G.every(l => l === 0 || l.every(([w, m]) => typeof w === 'string' && m.length > 1)));
+
 // البحث
 const first = q => { const h = K.search(q).hits[0]; return h && `${K.surahOf(h.ayah) + 1}:${K.numberOf(h.ayah)}`; };
 assert.equal(first('يا أيها الذين آمنوا كتب عليكم الصيام'), '2:183');

@@ -107,4 +107,50 @@ for (let s = 1; s <= 114; s++) {
   }
 }
 fs.writeFileSync(path.join(root, 'data/tafsir.json'), JSON.stringify({ tafsir, intro }));
+// معاني الكلمات: الميسر في غريب القرآن. الكلمة تُكتب من نص المصحف نفسه بعد مطابقة حروفها داخل الآية
+const gharib = Array.from({ length: 6236 }, () => 0);
+let matched = 0; const unmatched = [], moved = {};
+for (let s = 1; s <= 114; s++) {
+  for (const a of read(path.join(src, `gharib/${s}.json`))) {
+    const at0 = q.surahs[s - 1].first_ayah + a.ayah - 1, from = q.ayah_starts[at0], to = at(q.ayah_starts, at0);
+    const list = [];
+    for (const part of a.text.trim().split(/\n+/)) {
+      const m = part.trim().match(/^﴿([^﴾]*)﴾\s*:?\s*([\s\S]*)$/);
+      if (!m) { if (list.length) list.at(-1)[1] += ` ${part.trim()}`; else list.push(['', part.trim()]); continue; }
+      m[1] = m[1].replace(/\u2060/g, '').replace(/\s?\u0670/g, '\u0670').replace(/\u0640\u0670/g, '\u0670').trim(); // ترميز المصدر للألف الخنجرية
+      const w = m[1].split(/\s+/).map(base).filter(Boolean);
+      let word = null;
+      for (let i = from; i <= to - w.length && !word; i++) if (w.every((x, k) => keys[i + k] === x)) word = words.slice(i, i + w.length).join(' ').replace('۞ ', '').replace(/[\u06d6-\u06db]+$/, '');
+      if (!word) { // اختلاف في الفصل والوصل بين الكلمات فقط
+        const joined = w.join('');
+        for (let i = from; i < to && !word; i++) for (let e = i + 1, acc = ''; e <= to && acc.length < joined.length; e++) {
+          acc += keys[e - 1];
+          if (acc === joined) word = words.slice(i, e).join(' ').replace('۞ ', '').replace(/[\u06d6-\u06db]+$/, '');
+        }
+      }
+      // بعض الكلمات مذكورة بلا حرف العطف أو الجر المتصل بها، فتبقى كما كتبها الكتاب
+      const partial = !word && Array.from({ length: to - from }, (_, i) => from + i).some(i => i + w.length <= to && w.every((x, k) => (k ? keys[i + k] === x : keys[i].endsWith(x))));
+      const meaning = m[2].trim();
+      // استشهاد بآية أخرى داخل الشرح، لا كلمة جديدة
+      if (/^[[.]\S*$|^\[/.test(meaning) && list.length) { list.at(-1)[1] += ` ﴿${m[1]}﴾${meaning === '.' ? '.' : ` ${meaning}`}`; matched++; continue; }
+      const entry = [word ?? m[1], meaning];
+      if (word || partial) matched++;
+      else {
+        // كلمات وُضعت في المصدر تحت الآية السابقة لآيتها
+        const a2 = q.ayah_starts[at0 + 1], z2 = at(q.ayah_starts, at0 + 1);
+        let hit = null;
+        for (let i = a2; i <= z2 - w.length && !hit; i++) if (w.every((x, k) => keys[i + k] === x)) hit = words.slice(i, i + w.length).join(' ').replace(/[\u06d6-\u06db]+$/, '');
+        if (hit) { (moved[at0 + 1] ??= []).push([hit, meaning]); matched++; continue; }
+        if (s === 10 && a.ayah === 28 && w[0] === 'قطعا') entry[0] = 'مَكَانَكُمۡ'; // عنوان خاطئ في المصدر؛ الشرح لكلمة «مكانكم»
+        else unmatched.push(`${s}:${a.ayah} ${m[1]}`);
+      }
+      list.push(entry);
+    }
+    gharib[at0] = list;
+  }
+}
+for (const [i, extra] of Object.entries(moved)) gharib[i] = [...extra, ...(gharib[i] || [])];
+for (const l of gharib) if (l) for (const e of l) e[1] = e[1].replace(/^[.،]\s*/, '').replace(/:$/, '.'); // ترقيم زائد في المصدر
+fs.writeFileSync(path.join(root, 'data/words.json'), JSON.stringify(gharib));
+console.log({ matched, unmatched: unmatched.length, sample: unmatched.slice(0, 25), ayahs: gharib.filter(Boolean).length });
 console.log({ words: words.length, lines: lines.length, tafsir: tafsir.length, intro: Object.keys(intro).length,  fixed, loose });
