@@ -152,10 +152,11 @@ function bindPlan(scope, done) {
 /* ================= الفهرس والبحث ================= */
 let query = '';
 function indexView(tab = 'surahs') {
-  view.innerHTML = `<div class="index"><h1 class="sr">الفهرس</h1>
+  view.innerHTML = `<div class="index">${over ? '<header class="ihead"><h1>الفهرس</h1><button class="ib" id="i-close" type="button" aria-label="إغلاق الفهرس والعودة إلى المصحف" title="إغلاق"><svg><use href="#i-x"/></svg></button></header>' : '<h1 class="sr">الفهرس</h1>'}
     <label class="search"><svg><use href="#i-search"/></svg><input id="q" type="search" placeholder="كلمة من آية، أو سورة، أو رقم صفحة" autocomplete="off" enterkeyhint="search" value="${esc(query)}" aria-label="ابحث في القرآن"></label>
     <div id="i-main"></div></div>`;
   const input = $('#q'); let t;
+  if (over) $('#i-close').onclick = () => go('#/m');
   input.oninput = () => { query = input.value; clearTimeout(t); t = setTimeout(paint, 160); };
   const main = $('#i-main');
   function paint() { if (query.trim()) results(main); else tabs(main, tab); }
@@ -167,9 +168,11 @@ function indexView(tab = 'surahs') {
   };
   paint();
 }
+// موضع القارئ في الفهرس حين يفتحه من المصحف
+const here = (tab, i) => (over && (tab === 'juz' ? K.juzOfPage(R.currentPages()[0]) - 1 : K.surahsOn(R.currentPages()[0])[0]) === i ? ' class="here"' : '');
 function surahRow(i) {
   const s = K.Q.surahs[i];
-  return `<li><button type="button" class="row" data-ayah="${s.first}"><span class="no">${ar(i + 1)}</span><b class="q">${s.name}</b><span class="meta">${s.makki ? 'مكية' : 'مدنية'}، ${count(s.count, 'آية', 'آيتان', 'آيات', 'آية')}</span><span class="pg-no">${ar(K.pageOf(s.first))}</span></button></li>`;
+  return `<li${here('surahs', i)}><button type="button" class="row" data-ayah="${s.first}"><span class="no">${ar(i + 1)}</span><b class="q">${s.name}</b><span class="meta">${s.makki ? 'مكية' : 'مدنية'}، ${count(s.count, 'آية', 'آيتان', 'آيات', 'آية')}</span><span class="pg-no">${ar(K.pageOf(s.first))}</span></button></li>`;
 }
 function tabs(main, tab) {
   const { Q } = K, t = (id, n) => `<a href="#/i/${id}"${tab === id ? ' aria-current="page"' : ''}>${n}</a>`;
@@ -178,7 +181,7 @@ function tabs(main, tab) {
   if (tab === 'juz') {
     body = `<ul class="juz">${Array.from({ length: 30 }, (_, j) => {
       const q = Q.quarters.slice(j * 8, j * 8 + 8);
-      return `<li><button type="button" class="jh" data-ayah="${q[0]}"><b>الجزء ${ar(j + 1)}</b><span class="q">${Q.words.slice(Q.ayahs[q[0]], Math.min(K.wordEnd(q[0]), Q.ayahs[q[0]] + 4)).join(' ').replace('۞ ', '')}</span><span class="pg-no">${ar(K.pageOf(q[0]))}</span></button>
+      return `<li${here('juz', j)}><button type="button" class="jh" data-ayah="${q[0]}"><b>الجزء ${ar(j + 1)}</b><span class="q">${Q.words.slice(Q.ayahs[q[0]], Math.min(K.wordEnd(q[0]), Q.ayahs[q[0]] + 4)).join(' ').replace('۞ ', '')}</span><span class="pg-no">${ar(K.pageOf(q[0]))}</span></button>
         <div class="qs">${[0, 1].map(h => `<div><button type="button" data-ayah="${q[h * 4]}">الحزب ${ar(j * 2 + h + 1)}</button>${['ربع', 'نصف', 'ثلاثة أرباع'].map((n, k) => `<button type="button" data-ayah="${q[h * 4 + k + 1]}">${n}</button>`).join('')}</div>`).join('')}</div></li>`;
     }).join('')}</ul>`;
   }
@@ -216,7 +219,7 @@ async function settings() {
     <section><h2>القراءة</h2>
       <div class="opt"><span>المظهر</span>${choice('theme', [['light', 'نهاري'], ['dark', 'ليلي'], ['auto', 'حسب الجهاز']])}</div>
       <div class="opt"><span>الألوان</span>${choice('look', [['gold', 'ذهبي'], ['white', 'أبيض'], ['sage', 'أخضر']])}</div>
-      <div class="opt"><span>تقليب الصفحات</span>${choice('turn', [['paper', 'كالورق'], ['none', 'بلا حركة']])}</div>
+      <div class="opt"><span>تقليب الصفحات</span>${choice('turn', [['slide', 'انزلاق'], ['none', 'بلا حركة']])}</div>
       <div class="opt"><span>عرض الصفحة</span>${choice('view', [['mushaf', 'كالمصحف'], ['big', 'خط كبير']])}</div>
       <div class="opt"><span>عدد الصفحات المعروضة</span>${choice('pages', [['one', 'صفحة'], ['two', 'صفحتان'], ['auto', 'حسب الشاشة']])}</div>
       <label class="opt"><span>حجم الخط الكبير</span><input type="range" name="big" min="24" max="52" step="2" value="${s.big}"></label>
@@ -291,18 +294,7 @@ function reminder() {
 }
 
 /* ================= التنقل ================= */
-function jumpDialog() {
-  const p = R.currentPages()[0];
-  dialog(`<form id="jf"><h2>انتقل إلى صفحة أو حزب</h2><label class="num"><span>من ١ إلى ٦٠٤</span><input id="jn" type="number" inputmode="numeric" min="1" max="604" required value="${p}"></label>
- <label class="num"><span>أو الحزب</span><select id="jh">${Array.from({ length: 60 }, (_, i) => `<option value="${i + 1}"${i + 1 === K.hizbOfPage(p) ? ' selected' : ''}>${ar(i + 1)}</option>`).join('')}</select></label>
-    <input id="jr" type="range" min="1" max="604" value="${p}" aria-label="الصفحة"><p class="muted" id="jt"></p>
-    <div class="acts"><button class="btn">انتقل</button><button class="btn quiet" type="button" data-close>إلغاء</button></div></form>`, (d) => {
-    const n = $('#jn'), r = $('#jr'), h = $('#jh'), t = () => { const v = +n.value; if (v >= 1 && v <= 604) h.value = K.hizbOfPage(v); $('#jt').textContent = v >= 1 && v <= 604 ? `سورة ${nameOnPage(v)}، الجزء ${ar(K.juzOfPage(v))}` : ''; };
-    n.oninput = () => { r.value = n.value; t(); }; r.oninput = () => { n.value = r.value; t(); }; h.onchange = () => { n.value = r.value = K.pageOf(K.hizbStart(+h.value)); t(); }; t(); n.select();
-    $('#jf').onsubmit = (e) => { e.preventDefault(); d.close(); R.goPage(+n.value); };
-  });
-}
-
+let over = false; // الفهرس مفتوح فوق المصحف، وإغلاقه يعيد إلى الصفحة نفسها
 let shown = '';
 function route() {
   const [, name = '', arg = ''] = location.hash.split('/');
@@ -318,10 +310,13 @@ function route() {
   for (const a of $$('[data-nav]')) { if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   document.body.dataset.view = key;
   view.hidden = key === 'm';
-  if (key === 'm') { R.enter(); shown = key; return; }
-  R.leave();
+  if (key === 'm') { R.enter(over); over = false; delete document.body.dataset.over; shown = key; return; }
+  over = key === 'i' && (over || shown === 'm');
+  document.body.toggleAttribute('data-over', over);
+  R.leave(over);
   if (key === 'home') home(); if (key === 'i') { if (arg) query = ''; indexView(['surahs', 'juz', 'marks'].includes(arg) ? arg : 'surahs'); } if (key === 's') settings();
   if (shown && shown !== key) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
+  if (over) $('.here', view)?.scrollIntoView({ block: 'center' });
   shown = key;
 }
 
@@ -359,7 +354,7 @@ async function start() {
     ayah: (a) => { const was = T.isOpen(); if (a === null) T.close(); else T.open(a); return was; },
     turn: () => { const a = T.currentAyah(); if (a !== null && !R.currentPages().includes(K.pageOf(a))) T.close(); },
     view: () => { set('view', S.settings.view === 'big' ? 'mushaf' : 'big'); R.refresh(); },
-    jump: jumpDialog,
+    index: tab => go(`#/i/${tab}`),
   });
   onChange(() => { if (saveFailed()) toast('تعذّر الحفظ على هذا الجهاز، وقد تفقد متابعة الورد'); });
   addEventListener('hashchange', route);

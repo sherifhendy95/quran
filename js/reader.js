@@ -73,13 +73,13 @@ function leafHTML(p) {
   const names = K.surahsOn(p).map(s => Q.surahs[s].name), on = isPageMarked(p);
   const title = names.length > 2 ? `${names[0]} – ${names.at(-1)}` : names.join('، ');
   const mark = `<button class="ribbon" type="button" data-mark="${p}" aria-pressed="${on}" aria-label="علامة على صفحة ${ar(p)}"><svg viewBox="0 0 20 34"><path d="M3 0H17V31L10 24.500 3 31z"/></svg></button>`;
-  const name = `<button class="lname" type="button" data-bars>${title}</button>`, juz = `<button class="ljuz" type="button" data-bars>الجزء ${ar(K.juzOfPage(p))}</button>`;
+  const name = `<button class="lname" type="button" data-index="surahs" aria-label="سورة ${title}، افتح الفهرس">${title}</button>`, juz = `<button class="ljuz" type="button" data-index="juz" aria-label="الجزء ${ar(K.juzOfPage(p))}، افتح فهرس الأجزاء">الجزء ${ar(K.juzOfPage(p))}</button>`;
   const q = K.quarterOn(p);
   // سُمك حافة الورق يتبع ما مضى يمينًا وما بقي يسارًا
   const sheets = 1 + Math.round(5 * (right ? p : TOTAL_PAGES - p) / TOTAL_PAGES);
   return `<section class="leaf ${right ? 'r' : 'l'}" style="--n:${sheets}">
     <header>${right ? mark + name + juz : name + juz + mark}</header>${textHTML(p)}
-    <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-bars aria-label="صفحة ${ar(p)}، إظهار الأدوات"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button><span></span></footer></section>`;
+    <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-index="surahs" aria-label="صفحة ${ar(p)}، افتح الفهرس"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button><button class="ltools" type="button" aria-label="أدوات القراءة" title="أدوات القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></footer></section>`;
 }
 
 function slide(i) {
@@ -138,71 +138,32 @@ function layout() {
   window_(cur); chrome();
 }
 
-/* ---------- تقليب الورق ---------- */
-// الورقة تنثني حول خط يتبع الإصبع: ما وراء الخط يُعكس عليه فيظهر ظهر الورقة، وتحته العرض التالي.
-// كل الحركة transform على طبقات جاهزة، فلا يُعاد رسم النص أثناءها
+/* ---------- التقليب ---------- */
+// الصفحة العليا تنزلق مع الإصبع كما هي، وتحتها العرض المجاور ثابتًا. تتحرك طبقة واحدة، ويكملها المتصفح نفسه عند الإفلات
 let flip = null;
-const M = (...v) => new DOMMatrix(v.length ? v : [1, 0, 0, 1, 0, 0]);
-const flap = document.createElement('div'), cast = document.createElement('div');
-flap.className = 'flap'; cast.className = 'cast'; flap.inert = true;
-flap.innerHTML = '<div class="fin"><div class="fpage"></div><i class="curl"></i></div>';
-const fin = flap.firstChild, fpage = fin.firstChild, curl = fin.lastChild;
-
-function begin(dir, y = box.clientHeight * .72) {
+const shift = (f, x) => { f.x = x; f.top.style.transform = `translate3d(${x}px,0,0)`; };
+function begin(dir) {
   const to = cur + dir;
   if (flip || to < 0 || to >= count) return null;
-  const from = slide(cur), next = slide(to), W = box.clientWidth, h = box.clientHeight;
-  // صفحة واحدة إلى الخلف: الورقة السابقة تعود من اليمين، أي التقليب نفسه معكوسًا في الزمن
-  const back = !spread && dir < 0, top = back ? next : from, under = back ? from : next;
-  const H = spread ? W / 2 : W, mirror = spread && dir < 0;
-  fpage.replaceChildren();
-  if (spread) fpage.append($('.scroll', next).children[dir > 0 ? 0 : 1].cloneNode(true));
-  fin.style.width = `${H}px`; fin.style.height = `${h}px`;
-  box.append(cast, flap);
+  const from = slide(cur), next = slide(to), W = box.clientWidth, top = dir > 0 ? from : next;
   for (const [, el] of slides) el.classList.remove('up', 'under');
-  top.classList.add('up'); under.classList.add('under');
-  flip = { dir, to, top, W, h, H, back, ox: mirror ? W / 2 : 0, S: mirror ? M(-1, 0, 0, 1, W, 0) : M(), y, k: 0, tilt: (y / h - .5) * .55, x: 0, v: 0, want: 0, stiff: 42, goal: null, D: 2 * (W + h) };
-  draw(); flip.t = performance.now(); flip.raf = requestAnimationFrame(tick);
+  top.classList.add('up', 'moving'); (dir > 0 ? next : from).classList.add('under');
+  flip = { dir, to, top, W, goal: null };
+  shift(flip, dir > 0 ? 0 : W); // إلى الأمام تخرج الحالية يمينًا، وإلى الخلف تعود السابقة من اليمين
   return flip;
-}
-function draw() {
-  const f = flip, p = Math.max(0, Math.min(1, f.back ? 1 - f.x : f.x)), { H, h, y, D } = f;
-  const x0 = H * p, room = H - x0;
-  // الميل يقل كلما اقترب الخط من الكعب، فلا تنفصل الورقة عنه
-  let k = f.tilt * Math.min(1, (1 - p) * 1.6) * Math.min(1, .35 + p * 3);
-  k = Math.max(-room / Math.max(1, y), Math.min(room / Math.max(1, h - y), k));
-  const n = Math.hypot(1, k), F = f.S.multiply(M(1 / n, -k / n, k / n, 1 / n, x0, y));
-  const R = F.multiply(M(-1, 0, 0, 1, 0, 0)).multiply(F.inverse());
-  const lift = Math.sin(Math.PI * p);
-  // قصّ بمضلع، لا بطبقة مائلة، ليبقى النص حادًا أثناء الحركة
-  const at = (x, v) => { const q = F.transformPoint({ x, y: v }); return `${q.x.toFixed(2)}px ${q.y.toFixed(2)}px`; };
-  f.top.style.clipPath = flap.style.clipPath = `polygon(${at(0, -D)}, ${at(D, -D)}, ${at(D, D)}, ${at(0, D)})`;
-  fin.style.transform = R.translate(f.ox, 0);
-  const wide = 24 + lift * Math.min(150, H * .3);
-  curl.style.height = cast.style.height = `${D}px`;
-  curl.style.transform = M(1, 0, 0, 1, -f.ox, 0).multiply(F).multiply(M(wide / 100, 0, 0, 1, -wide, -D / 2));
-  cast.style.transform = F.multiply(M(wide * .9 / 100, 0, 0, 1, -wide * .9, -D / 2));
-  curl.style.opacity = Math.min(1, lift * 2.4).toFixed(3); cast.style.opacity = Math.min(1, lift * 1.8).toFixed(3);
-}
-// نابض مُخمَّد: الإصبع يحدد الهدف، وعند الإفلات تكمل الورقة بسرعتها نفسها
-function tick(t) {
-  const f = flip; if (!f) return;
-  const dt = Math.min(.034, Math.max(.001, (t - f.t) / 1000)); f.t = t;
-  const w = f.stiff, d = f.x - f.want, c = f.v + w * d, e = Math.exp(-w * dt);
-  f.x = f.want + (d + c * dt) * e; f.v = (f.v - w * c * dt) * e;
-  if (f.goal !== null && Math.abs(f.x - f.goal) < .005 && Math.abs(f.v) < .12) { const ok = f.goal === 1, to = f.to; clear(); if (ok) settle(to); return; }
-  draw(); f.raf = requestAnimationFrame(tick);
 }
 function clear() {
   const f = flip; if (!f) return;
-  cancelAnimationFrame(f.raf);
-  f.top.style.clipPath = '';
-  flip = null; flap.remove(); cast.remove();
+  clearTimeout(f.timer); flip = null;
+  f.top.classList.remove('moving'); f.top.style.transition = f.top.style.transform = '';
   for (const [k, el] of slides) { el.classList.remove('under'); el.classList.toggle('up', k === cur); }
 }
 function glide(goal, v = 0) {
-  const f = flip; f.goal = f.want = goal; f.stiff = spread ? 11.5 : 10;
-  if (v) f.v = Math.max(-6, Math.min(6, v));
+  const f = flip, end = (f.dir > 0) === (goal === 1) ? f.W : 0;
+  const ms = Math.round(Math.max(120, Math.min(280, Math.abs(end - f.x) / Math.max(Math.abs(v), f.W / 280) * 1.2)));
+  f.goal = goal; void f.top.offsetWidth;
+  f.top.style.transition = `transform ${ms}ms cubic-bezier(.25,.75,.35,1)`; shift(f, end);
+  f.timer = setTimeout(finish, ms + 16);
 }
 // ينهي أي تقليب جارٍ فورًا، قبل تقليب جديد أو تغيير مقاس
 function finish() { const f = flip; if (!f) return; const done = f.goal === 1, to = f.to; clear(); if (done) settle(to); }
@@ -218,7 +179,7 @@ function turnTo(i) {
 let drag = null, swallow = false;
 box.addEventListener('pointerdown', (e) => {
   swallow = false;
-  if (flip?.goal === 1 && flip.x > .8) finish();
+  if (flip?.goal === 1) finish();
   if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0) || drag) return;
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, lx: e.clientX, lt: e.timeStamp, v: 0 };
 });
@@ -231,16 +192,14 @@ box.addEventListener('pointermove', (e) => {
     finish();
     drag.on = true; swallow = true; drag.dir = dx > 0 ? 1 : -1; drag.x = e.clientX; // السحب لليمين يفتح الصفحة التالية
     try { box.setPointerCapture(e.pointerId); } catch { /* انتهى اللمس */ }
-    drag.flat = calm(); drag.f = drag.flat ? null : begin(drag.dir, Math.max(0, Math.min(box.clientHeight, e.clientY - box.getBoundingClientRect().top)));
+    drag.flat = calm(); drag.f = drag.flat ? null : begin(drag.dir);
     return;
   }
   const dt = Math.max(1, e.timeStamp - drag.lt);
   drag.v = .6 * ((e.clientX - drag.lx) / dt) + .4 * drag.v; drag.lx = e.clientX; drag.lt = e.timeStamp;
   if (drag.f && drag.f === flip) {
-    // حافة الورقة تلازم الإصبع، والتحريك لأعلى وأسفل يغيّر ميل الثنية
-    const f = drag.f;
-    f.want = Math.max(0, Math.min(1, dx * drag.dir * 1.15 / (2 * f.H)));
-    f.tilt = Math.max(-.5, Math.min(.5, (f.y / f.h - .5) * .55 - dy / f.h * .5));
+    const { W, dir } = flip;
+    shift(flip, dir > 0 ? Math.max(0, Math.min(W, dx)) : W + Math.max(-W, Math.min(0, dx)));
   }
 });
 const drop = (e) => {
@@ -248,7 +207,7 @@ const drop = (e) => {
   const d = drag; drag = null;
   if (!d.on) return;
   const dx = (e.clientX - d.x) * d.dir, v = d.v * d.dir, go = e.type === 'pointerup' && (v > .25 || (dx > box.clientWidth * .22 && v > -.15));
-  if (d.f && flip === d.f) glide(go ? 1 : 0, v * 1000 * 1.15 / (2 * d.f.H));
+  if (d.f && flip === d.f) glide(go ? 1 : 0, v);
   else if (d.flat && go) step(d.dir);
 };
 box.addEventListener('pointerup', drop); box.addEventListener('pointercancel', drop);
@@ -278,7 +237,7 @@ export function chrome() {
   $('#r-surah').textContent = names.length > 2 ? `${names[0]} – ${names.at(-1)}` : names.join('، ');
   $('#r-juz').textContent = `الجزء ${ar(K.juzOfPage(ps[0]))}، ${K.quarterLabel(ps.at(-1))}`;
   $('#r-page').textContent = `صفحة ${ps.map(ar).join(' و')}`;
-  $('#r-page').setAttribute('aria-label', `صفحة ${ps.map(ar).join(' و')}، انتقل إلى صفحة أخرى`);
+  $('#r-page').setAttribute('aria-label', `صفحة ${ps.map(ar).join(' و')}، افتح الفهرس`);
   scrub(ps);
   const read = ps.every(isRead), btn = $('#r-read');
   btn.setAttribute('aria-pressed', read); btn.classList.toggle('on', read);
@@ -416,20 +375,20 @@ async function wake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (active) { wake(!document.hidden); chrome(); } });
 
-export function enter() {
+export function enter(quiet = false) {
   const was = active;
   root.hidden = false; active = true; last = performance.now();
   layout(); repaint(); resetTimer(); showPulse(); wake(true); K.loadTafsir().catch(() => {});
   if (!was) {
-    bars(true, 3500);
-    if (!S.settings.hint) { set('hint', true); toast('اضغط على رقم الصفحة أو هامشها لإظهار الأدوات'); }
+    bars(!quiet, 3500);
+    if (S.settings.hint !== 2) { set('hint', 2); toast('اضغط على النقاط أسفل الصفحة أو على هامشها لإظهار الأدوات'); }
   }
 }
 export function repaint() { chrome(); paintStop(); ribbons(); }
-export function leave() {
+export function leave(browsing = false) {
   finish();
   // لا صفحة بعد الأخيرة تُصفح إليها، فتُحسب عند الخروج منها
-  if (active && count && cur === count - 1) turned(cur);
+  if (!browsing && active && count && cur === count - 1) turned(cur);
   active = false; root.hidden = true; clearTimeout(barTimer); wake(false);
 }
 export function setPage(p) { page = p; }
@@ -440,7 +399,9 @@ export function setup(handlers) {
   box.addEventListener('click', (e) => {
     if (swallow) { swallow = false; return; } // نهاية سحب لا ضغطة
     const m = e.target.closest('[data-mark]'), a = e.target.closest('.a');
+    const x = e.target.closest('[data-index]');
     if (m) markPage(+m.dataset.mark);
+    else if (x) handlers.index(x.dataset.index);
     else if (a) onAyah(+a.dataset.a);
     else if (!onAyah(null)) bars(!barsOn());
   });
@@ -470,6 +431,6 @@ export function setup(handlers) {
     if (spread && box.clientWidth < 600) toast('أدر الهاتف بالعرض لتكبر الصفحتان');
   };
   $('#r-view').onclick = handlers.view;
-  $('#r-page').onclick = handlers.jump;
+  $('#r-page').onclick = () => handlers.index('surahs');
   let t; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(layout, 60); }).observe(box);
 }
