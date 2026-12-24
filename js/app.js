@@ -27,55 +27,78 @@ function go(h) { if (location.hash === h) route(); else location.hash = h; }
 function home() {
   const w = wird(), pos = S.pos, now = new Date();
   let hijri = ''; try { hijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { day: 'numeric', month: 'long', year: 'numeric' }).format(now); } catch { /* غير مدعوم */ }
-  const page = pos?.page ?? 1;
-  const where = pos?.ayah != null ? `الآية ${ar(K.numberOf(pos.ayah))}، صفحة ${ar(page)}` : `صفحة ${ar(page)}، الجزء ${ar(K.juzOfPage(page))}`;
+  const stop = S.stop, at = stop ? stop.a ?? K.ayahOnPage(stop.p) : null, page = pos?.page ?? 1;
+  const card = stop
+    ? { top: stop.kind === 'stop' ? 'توقفت هنا، تابع القراءة' : 'علامتك، تابع القراءة', name: K.Q.surahs[K.surahOf(at)].name, where: placeText(at) }
+    : { top: pos ? 'تابع القراءة' : 'ابدأ القراءة', name: nameOnPage(page), where: `صفحة ${ar(page)}، الحزب ${ar(K.hizbOfPage(page))}` };
+  const elsewhere = stop && pos && pos.page !== stop.p ? pos.page : null;
   view.innerHTML = `<div class="home">
     <header class="top"><div><h1>${fmt(now, { weekday: 'long' })}</h1><p>${hijri}</p></div>
       <button class="ib" type="button" id="h-theme" aria-label="تبديل الوضع الليلي والنهاري"><svg><use href="#i-moon"/></svg></button></header>
     <button class="resume" type="button" id="h-resume">
-      <span class="r1">${pos ? 'تابع القراءة' : 'ابدأ القراءة'}</span>
-      <b>سُورَةُ ${pos?.ayah != null ? K.Q.surahs[K.surahOf(pos.ayah)].name : nameOnPage(page)}</b>
-      <span class="r2">${where}</span></button>
-    ${S.pageMarks.length ? `<section class="pmarks"><h2>علاماتك</h2><div>${S.pageMarks.slice(0, 4).map(m => `<button type="button" data-page="${m.p}"><svg><use href="#i-mark"/></svg>${nameOnPage(m.p)}، صفحة ${ar(m.p)}</button>`).join('')}</div></section>` : ''}
+      <span class="r1">${card.top}</span><b>سُورَةُ ${card.name}</b><span class="r2">${card.where}</span></button>
+    ${elsewhere ? `<button class="last" type="button" data-page="${elsewhere}">آخر صفحة فتحتها: ${nameOnPage(elsewhere)}، صفحة ${ar(elsewhere)}</button>` : ''}
     ${w ? wirdHTML(w) : planForm()}
     ${w ? khatmaHTML(w) : ''}
+    ${marksHTML()}
     ${daysHTML()}
   </div>`;
   $('#h-theme').onclick = () => theme.toggle();
-  $('#h-resume').onclick = () => (pos?.ayah != null ? openAyah(pos.ayah) : openPage(page));
+  $('#h-resume').onclick = () => (stop ? openAyah(at) : openPage(page));
+  for (const b of $$('[data-ayah]', view)) b.onclick = () => openAyah(+b.dataset.ayah);
   for (const b of $$('[data-page]', view)) b.onclick = () => openPage(+b.dataset.page);
   bindPlan(view, (plan, start) => { startKhatma(plan, start); toast('بدأت الختمة، بالتوفيق'); home(); });
   const again = $('#h-again'); if (again) again.onclick = () => { closeKhatma(); home(); };
-  const mos = $('.mosaic', view);
-  if (mos) mos.onclick = (e) => { const r = e.target.closest('rect'); if (r?.dataset.p) openPage(+r.dataset.p); };
+  for (const g of $$('.shamsa [data-juz]', view)) {
+    const [from, to] = juzPages(+g.dataset.juz);
+    const open = () => { let p = from; while (p < to && S.khatma.read[p] !== undefined) p++; openPage(p === to ? from : p); };
+    g.onclick = open; g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  }
+}
+const placeText = a => `الآية ${ar(K.numberOf(a))}، الحزب ${ar(K.hizbOfAyah(a))}، صفحة ${ar(K.pageOf(a))}`;
+const juzPages = j => [K.juzStartPage(j), j === 30 ? TOTAL + 1 : K.juzStartPage(j + 1)];
+
+function marksHTML() {
+  const all = [...S.pageMarks.map(m => ({ a: K.ayahOnPage(m.p), t: m.t })), ...S.marks].sort((x, y) => y.t - x.t);
+  if (!all.length) return '';
+  return `<section class="pmarks"><h2>علاماتك</h2><ul class="rows">${all.slice(0, 4).map(m => `<li><button type="button" class="row" data-ayah="${m.a}"><svg class="pm"><use href="#i-mark"/></svg><b class="q">${K.Q.surahs[K.surahOf(m.a)].name}</b><span class="meta">${placeText(m.a)}</span></button></li>`).join('')}</ul>${all.length > 4 ? '<a class="more" href="#/i/marks">كل العلامات</a>' : ''}</section>`;
 }
 
 function wirdHTML(w) {
   if (w.khatmaDone) return `<section class="wird done"><h2>أتممت الختمة</h2><p>قرأت المصحف كاملًا، تقبّل الله منك وجعله حجة لك.</p><button class="btn" id="h-again" type="button">ابدأ ختمة جديدة</button></section>`;
   const left = w.pages.length - w.done.length;
+  // موضع التوقف أو العلامة أولًا، ما لم يصفح القارئ صفحته بعد وضعها
+  const here = S.stop && !S.stop.passed;
+  // وإلا فالصفحة التي وصل إليها إن كانت من الورد ولم تُقرأ، ثم أول صفحة باقية
+  const reached = w.pages.includes(S.pos?.page) && !w.done.includes(S.pos.page) ? S.pos.page : w.next;
+  const goal = here ? S.stop.a ?? K.ayahOnPage(S.stop.p) : reached && K.ayahOnPage(reached);
   return `<section class="wird${w.complete ? ' done' : ''}">
     <h2>${w.complete ? 'أتممت ورد اليوم' : 'ورد اليوم'}</h2>
     <p>${range(w.pages)}، ${w.complete ? 'تقبّل الله منك' : w.done.length ? `بقي ${pagesN(left)}` : pagesN(w.pages.length)}</p>
-    <div class="segs" role="group" aria-label="صفحات الورد">${w.pages.map(p => `<button type="button" data-page="${p}" class="${w.done.includes(p) ? 'on' : ''}" aria-label="صفحة ${ar(p)}${w.done.includes(p) ? '، مقروءة' : ''}">${w.pages.length <= 24 ? ar(p) : ''}</button>`).join('')}</div>
-    ${w.next ? `<button class="btn" type="button" data-page="${w.next}">${w.done.length ? 'أكمل الورد' : 'ابدأ الورد'} من صفحة ${ar(w.next)}</button>` : ''}
+    <div class="segs" role="progressbar" aria-label="ورد اليوم" aria-valuemin="0" aria-valuemax="${w.pages.length}" aria-valuenow="${w.done.length}">${w.pages.map((p, i) => `<i${i < w.done.length ? ' class="on"' : ''}></i>`).join('')}</div>
+    ${w.next ? `<button class="btn next-wird" type="button" data-ayah="${goal}"><b>${w.done.length || here ? 'أكمل الورد' : 'ابدأ الورد'}</b><span>سورة ${K.Q.surahs[K.surahOf(goal)].name}، ${placeText(goal)}</span></button>` : ''}
   </section>`;
 }
 
-// الختمة كلوحة: ٣٠ عمودًا للأجزاء، وكل مربع صفحة
+// الختمة كشمسة المصحف: ثلاثون بتلة للأجزاء، تمتلئ كل بتلة من المركز بقدر ما قُرئ من جزئها
 function khatmaHTML(w) {
-  const wirdSet = new Set(w.pages), cells = [];
-  for (let j = 1; j <= 30; j++) {
-    const a = K.juzStartPage(j), b = j === 30 ? TOTAL + 1 : K.juzStartPage(j + 1);
-    for (let p = a; p < b; p++) {
-      const cls = S.khatma.read[p] !== undefined ? 'on' : wirdSet.has(p) ? 'due' : '';
-      cells.push(`<rect data-p="${p}" x="${(30 - j) * 10 + 1}" y="${(p - a) * 10 + 1}" width="8" height="8" rx="1.2"${cls ? ` class="${cls}"` : ''}><title>صفحة ${ar(p)}</title></rect>`);
-    }
-  }
+  const C = 180, R0 = 74, R1 = 150, now = w.next ? K.juzOfPage(w.next) : 0;
+  const at = (r, deg) => { const t = (deg - 90) * Math.PI / 180; return `${(C + r * Math.cos(t)).toFixed(1)} ${(C + r * Math.sin(t)).toFixed(1)}`; };
+  let clips = '';
+  const petals = Array.from({ length: 30 }, (_, i) => {
+    const j = i + 1, d = i * 12, [from, to] = juzPages(j), size = to - from;
+    let n = 0; for (let p = from; p < to; p++) if (S.khatma.read[p] !== undefined) n++;
+    const shape = `M${at(R0, d - 3.6)}L${at(R1 - 20, d - 5)}Q${at(R1 - 7, d - 4.6)} ${at(R1, d)}Q${at(R1 - 7, d + 4.6)} ${at(R1 - 20, d + 5)}L${at(R0, d + 3.6)}Q${at(R0 - 5, d)} ${at(R0, d - 3.6)}z`;
+    if (n && n < size) clips += `<clipPath id="kp${j}"><circle cx="${C}" cy="${C}" r="${(R0 - 3 + (R1 - R0 + 3) * n / size).toFixed(1)}"/></clipPath>`;
+    return `<g data-juz="${j}" tabindex="0" role="button" class="${j === now ? 'now' : ''}" aria-label="الجزء ${ar(j)}، قرأت ${ar(n)} من ${pagesN(size)}">
+      <path class="hit" d="M${at(R0 - 6, d - 6)}L${at(176, d - 6)}L${at(176, d + 6)}L${at(R0 - 6, d + 6)}z"/><path class="petal" d="${shape}"/>
+      ${n ? `<path class="full" d="${shape}"${n < size ? ` clip-path="url(#kp${j})"` : ''}/>` : ''}<text x="${at(166, d).split(' ')[0]}" y="${(+at(166, d).split(' ')[1] + 3.8).toFixed(1)}">${ar(j)}</text></g>`;
+  }).join('');
   const pct = w.readCount / TOTAL * 100;
   return `<section class="khatma"><h2>الختمة</h2>
-    <p>قرأت ${pagesN(w.readCount)} من ${ar(TOTAL)}${w.readCount ? ` (${ar(pct < 1 ? 1 : Math.floor(pct))}٪)` : ''}. ${w.khatmaDone ? '' : `على هذا المعدل تختم يوم ${dateText(w.finish)}.`}</p>
-    <svg class="mosaic" viewBox="0 0 300 232" role="img" aria-label="لوحة الختمة: كل عمود جزء وكل مربع صفحة">${cells.join('')}</svg>
-    <p class="key"><span class="k on"></span>مقروءة <span class="k due"></span>ورد اليوم <span class="k"></span>لم تُقرأ</p></section>`;
+    <p>${w.khatmaDone ? 'كل بتلة جزء من القرآن، وقد امتلأت كلها.' : `على هذا المعدل تختم يوم ${dateText(w.finish)}. كل بتلة جزء، تمتلئ كلما قرأت منه.`}</p>
+    <svg class="shamsa" viewBox="0 0 360 360" role="group" aria-label="الختمة: قرأت ${pagesN(w.readCount)} من ${ar(TOTAL)}"><defs>${clips}</defs>${petals}
+      <circle class="hub" cx="${C}" cy="${C}" r="60"/><text class="pct" x="${C}" y="${C + 6}">${w.readCount ? ar(pct < 1 ? 1 : Math.floor(pct)) : ar(0)}٪</text><text class="of" x="${C}" y="${C + 28}">${ar(w.readCount)} من ${ar(TOTAL)}</text></svg></section>`;
 }
 
 function daysHTML() {
@@ -86,7 +109,7 @@ function daysHTML() {
     const k = addDays(start, i), l = S.log[k], c = l?.d ? 'full' : l?.r.length ? 'some' : '';
     out.push(`<li class="${c}${k === t ? ' now' : ''}"><span class="sr">${dateText(k)}: ${l?.r.length ? pagesN(l.r.length) : 'لا قراءة'}${l?.d ? '، تم الورد' : ''}</span><span aria-hidden="true">${ar(parse(k).getDate())}</span></li>`);
   }
-  return `<section class="days"><h2>آخر أربعة أسابيع</h2><p>${n ? `أتممت الورد ${daysN(n)}${n > 1 ? ' متتالية' : ''}.` : 'أتمم ورد اليوم لتبدأ سلسلة جديدة.'}${S.finished.length ? ` ختمت المصحف ${count(S.finished.length, 'مرة واحدة', 'مرتين', 'مرات', 'مرة')} هنا.` : ''}</p><ol>${out.join('')}</ol></section>`;
+  return `<section class="days"><h2>آخر أربعة أسابيع</h2><p>${n ? `أتممت الورد ${count(n, 'يومًا واحدًا', 'يومين متتاليين', 'أيام متتالية', 'يومًا متتاليًا')}.` : 'أتمم ورد اليوم لتبدأ سلسلة جديدة.'}${S.finished.length ? ` ختمت المصحف ${count(S.finished.length, 'مرة واحدة', 'مرتين', 'مرات', 'مرة')} هنا.` : ''}</p><ol>${out.join('')}</ol></section>`;
 }
 
 /* نموذج الخطة، في الصفحة الرئيسية وفي نافذة التعديل */
@@ -202,8 +225,8 @@ async function settings() {
       <p class="sample naskh" id="s-taf">أبتدئ قراءة القرآن باسم الله مستعينًا به</p>
       <label class="opt"><span>إبقاء الشاشة مضاءة أثناء القراءة</span><input type="checkbox" name="awake"${s.awake ? ' checked' : ''}></label></section>
     <section><h2>الورد والمتابعة</h2>
-      <div class="opt"><span>متى تُحسب الصفحة مقروءة؟</span>${choice('dwell', [[1, 'فور تصفحها'], [20, 'بعد ٢٠ ث'], [40, 'بعد ٤٠ ث'], [0, 'يدويًا']])}</div>
-      <p class="muted">يمكنك دائمًا وضع علامة القراءة أو إزالتها من أسفل صفحة المصحف.</p>
+      <div class="opt"><span>متى تُحسب الصفحة مقروءة؟</span>${choice('count', [['turn', 'عند صفحها'], ['manual', 'يدويًا']])}</div>
+      <p class="muted">الصفحة التي تقف عليها لا تُحسب حتى تنتقل منها إلى التالية. ويمكنك دائمًا وضع علامة القراءة أو إزالتها من أسفل المصحف.</p>
       ${w ? `<div class="opt"><span>الخطة: ${S.khatma.plan.mode === 'days' ? `ختمة في ${daysN(S.khatma.plan.days)}` : `${pagesN(S.khatma.plan.pages)} كل يوم`}</span><button class="btn quiet" type="button" id="s-plan">عدّل الخطة</button></div>
       <div class="opt"><span>إلغاء الختمة الحالية</span><button class="btn quiet danger" type="button" id="s-reset">ألغِ الختمة</button></div>` : '<div class="opt"><span>لم تبدأ ختمة بعد</span><a class="btn quiet" href="#/">أنشئ وردًا</a></div>'}
       <div class="opt"><label for="s-time">تذكير يومي عبر تقويم جهازك</label><span class="pair"><input type="time" id="s-time" value="${s.reminder}"><button class="btn quiet" type="button" id="s-ics">أضف للتقويم</button></span></div></section>
@@ -218,13 +241,13 @@ async function settings() {
   const sample = () => { $('#s-big').style.fontSize = `${S.settings.big}px`; T.applyFont(); }; sample();
   root.oninput = (e) => {
     const { name, type, value, checked } = e.target; if (!(name in S.settings)) return;
-    set(name, type === 'checkbox' ? checked : type === 'range' || name === 'dwell' ? +value : value);
+    set(name, type === 'checkbox' ? checked : type === 'range' ? +value : value);
     if (name === 'theme') theme.apply(); sample();
   };
   $('#s-time').onchange = e => set('reminder', e.target.value || '20:00');
   $('#s-ics').onclick = reminder;
   const plan = $('#s-plan'); if (plan) plan.onclick = () => dialog(planForm(true), d => bindPlan(d, (p) => { changePlan(p); d.close(); toast('حُفظت الخطة'); settings(); }));
-  const reset = $('#s-reset'); if (reset) reset.onclick = () => dialog('<h2>إلغاء الختمة الحالية؟</h2><p>تُمسح الصفحات المقروءة في هذه الختمة. علاماتك وسجل أيامك يبقيان.</p><div class="acts"><button class="btn danger" type="button" id="d-ok">ألغِ الختمة</button><button class="btn quiet" type="button" data-close>إبقاء الختمة</button></div>', (d) => { $('#d-ok').onclick = () => { S.khatma = null; set('dwell', S.settings.dwell); d.close(); toast('أُلغيت الختمة'); settings(); }; });
+  const reset = $('#s-reset'); if (reset) reset.onclick = () => dialog('<h2>إلغاء الختمة الحالية؟</h2><p>تُمسح الصفحات المقروءة في هذه الختمة. علاماتك وسجل أيامك يبقيان.</p><div class="acts"><button class="btn danger" type="button" id="d-ok">ألغِ الختمة</button><button class="btn quiet" type="button" data-close>إبقاء الختمة</button></div>', (d) => { $('#d-ok').onclick = () => { S.khatma = null; set('count', S.settings.count); d.close(); toast('أُلغيت الختمة'); settings(); }; });
   const inst = $('#s-install'); if (inst) inst.onclick = async () => { installEvent.prompt(); await installEvent.userChoice; installEvent = null; settings(); };
   $('#s-exp').onclick = () => download(`mushaf-${today()}.json`, 'application/json', exportJSON());
   $('#s-imp').onclick = () => $('#s-file').click();

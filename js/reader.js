@@ -1,6 +1,6 @@
 // عارض المصحف: تقليب أفقي، صفحة كالمصحف أو خط كبير، وعدّ القراءة
 import * as K from './quran.js';
-import { S, set, isRead, isReadToday, markRead, unmarkRead, setPos, wird, isPageMarked, togglePageMark } from './store.js';
+import { S, set, isRead, markRead, unmarkRead, setPos, wird, isPageMarked, togglePageMark, isStop } from './store.js';
 import { $, $$, esc, toast, theme, dialog } from './ui.js';
 
 const box = $('#slides'), root = $('#reader');
@@ -8,7 +8,7 @@ const { ar, PAGE_EM, TOTAL_PAGES } = K;
 const BIG_TWO = 700;
 let spread = false, big = false, slides = [], cur = 0, page = 1, active = false, pulse = null;
 let selected = null, onAyah = () => {}, onTurn = () => {};
-let elapsed = 0, handled = false, posDone = false, last = 0;
+let elapsed = 0, skip = false, posDone = false, last = 0, laidW = 0;
 
 const pagesOf = i => (spread ? [2 * i + 1, 2 * i + 2] : [i + 1]);
 const slideOf = p => (spread ? (p - 1) >> 1 : p - 1);
@@ -30,7 +30,7 @@ function segments(from, to) {
     const starts = w === Q.ayahs[a];
     const text = Q.words.slice(w, stop).join(' ');
     const no = stop === end ? `\u00a0<i>\u06dd${ar(K.numberOf(a))}</i>` : '';
-    out.push(`<span class="a" data-a="${a}"${starts ? ` tabindex="0" role="button" aria-label="${esc(K.ayahRef(a))}، عرض التفسير"` : ''}>${text}${no}</span>`);
+    out.push(`<span class="a${isStop(a) ? ' stop' : ''}" data-a="${a}"${starts ? ` tabindex="0" role="button" aria-label="${esc(K.ayahRef(a))}، عرض التفسير"` : ''}>${text}${no}</span>`);
     w = stop;
   }
   return out.join(' ');
@@ -78,7 +78,7 @@ function ribbons(el) {
   }
 }
 function markPage(p) {
-  toast(togglePageMark(p) ? `وُضعت علامة على صفحة ${ar(p)}` : `أُزيلت علامة صفحة ${ar(p)}`);
+  toast(togglePageMark(p, K.ayahOnPage(p)) ? `وُضعت علامة على صفحة ${ar(p)}، تجدها في صفحة اليوم` : `أُزيلت علامة صفحة ${ar(p)}`);
   ribbons(slides[cur]); chrome();
 }
 function askMark() {
@@ -122,7 +122,7 @@ function layout() {
     box.innerHTML = Array.from({ length: n }, (_, i) => `<div class="slide" data-i="${i}"></div>`).join('');
     slides = [...box.children];
   }
-  cur = slideOf(page);
+  cur = slideOf(page); laidW = w;
   window_(cur); jump(cur); chrome();
 }
 function jump(i, smooth) {
@@ -199,28 +199,30 @@ $('#r-hprev').onclick = () => goAyah(K.hizbStart(targets[0]));
 $('#r-hnext').onclick = () => goAyah(K.hizbStart(targets[1]));
 
 /* ---------- عدّ القراءة ---------- */
-function resetTimer() { elapsed = 0; handled = currentPages().every(isReadToday); posDone = false; ring(0); }
-function ring(v) { root.style.setProperty('--ring', v); }
+// الصفحة تُحسب مقروءة حين يصفحها القارئ إلى التالية، لا أثناء وقوفه عليها
+function resetTimer() { elapsed = 0; skip = false; posDone = false; }
 function complete(pages) {
   if (markRead(pages)) toast('تم ورد اليوم، تقبّل الله منك');
-  handled = true; ring(0); chrome();
+}
+function turned(i) {
+  // أقل من ثانية تقليب سريع، وskip تعني أن القارئ أزال العلامة بنفسه
+  if (elapsed < 1) return false;
+  if (S.settings.count === 'turn' && !skip) complete(pagesOf(i));
+  return true;
 }
 setInterval(() => {
   const now = performance.now(), dt = Math.min(1, (now - last) / 1000); last = now;
   if (!active || document.hidden) return;
   elapsed += dt;
-  if (!posDone && elapsed > 5) { posDone = true; const p = currentPages(); if (!p.includes(S.pos?.page)) setPos(p[0]); }
-  // «فورًا» = ثانية واحدة، حتى لا تُحسب صفحات مرّت أثناء التقليب السريع
-  const need = S.settings.dwell === 1 ? 1 : S.settings.dwell * currentPages().length;
-  if (!need || handled) return;
-  if (need > 1) ring(Math.min(1, elapsed / need));
-  if (elapsed >= need) complete(currentPages());
+  if (!posDone && elapsed > 3) { posDone = true; const p = currentPages(); if (!p.includes(S.pos?.page)) setPos(p[0]); }
 }, 250);
 
 /* ---------- التنقل ---------- */
 function settle(i) {
   if (i === cur || !slides[i]) return;
+  const read = i === cur + 1 && turned(cur);
   cur = i; page = pagesOf(i)[0]; remember();
+  if (read) setPos(page); // القارئ انتقل إليها قراءةً، فهي موضعه الآن
   window_(i); chrome(); resetTimer(); onTurn();
 }
 const remember = () => { try { sessionStorage.setItem('page', page); } catch { /* غير متاح */ } };
@@ -228,7 +230,7 @@ let scrollTick;
 box.addEventListener('scroll', () => {
   cancelAnimationFrame(scrollTick);
   scrollTick = requestAnimationFrame(() => {
-    if (!active || !box.clientWidth) return;
+    if (!active || !box.clientWidth || box.clientWidth !== laidW) return; // أثناء تغيّر المقاس
     const i = Math.round(-box.scrollLeft / box.clientWidth);
     if (slides[i]) settle(i);
   });
@@ -264,6 +266,10 @@ export function select(a) {
   if (a !== null && !currentPages().includes(K.pageOf(a))) goPage(K.pageOf(a), true);
 }
 // في العرض المزدوج تُفتح لوحة التفسير فوق الصفحة المقابلة للآية
+export function paintStop() {
+  for (const e of $$('.a.stop', box)) e.classList.remove('stop');
+  if (S.stop?.kind === 'stop') for (const e of $$(`[data-a="${S.stop.a}"]`, box)) e.classList.add('stop');
+}
 export const sideFor = a => (spread && K.pageOf(a) % 2 === 0 ? 'right' : 'left');
 
 /* ---------- الدخول والخروج ---------- */
@@ -279,9 +285,12 @@ document.addEventListener('visibilitychange', () => { if (active) { wake(!docume
 
 export function enter() {
   root.hidden = false; active = true; last = performance.now();
-  layout(); resetTimer(); showPulse(); wake(true); K.loadTafsir().catch(() => {});
+  layout(); paintStop(); for (const el of $$('[data-on]', box)) ribbons(el); resetTimer(); showPulse(); wake(true); K.loadTafsir().catch(() => {});
 }
-export function leave() { active = false; root.hidden = true; wake(false); }
+export function leave() {
+  // لا صفحة بعد الأخيرة تُصفح إليها، فتُحسب عند الخروج منها
+  if (active && slides.length && cur === slides.length - 1) turned(cur);
+  active = false; root.hidden = true; wake(false); }
 export function setPage(p) { page = p; }
 export function refresh() { slides = []; layout(); }
 
@@ -305,7 +314,8 @@ export function setup(handlers) {
   $('#r-prev').onclick = () => step(-1);
   $('#r-read').onclick = () => {
     const ps = currentPages();
-    if (ps.every(isRead)) { unmarkRead(ps); handled = true; chrome(); } else complete(ps);
+    if (ps.every(isRead)) { unmarkRead(ps); skip = true; } else { complete(ps); skip = false; }
+    chrome();
   };
   $('#r-theme').onclick = () => { theme.toggle(); chrome(); };
   $('#r-mark').onclick = askMark;

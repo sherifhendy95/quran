@@ -60,6 +60,13 @@ export function quarterLabel(p) {
 export const hizbStart = h => Q.quarters[(h - 1) * 4];
 export const hizbOfPage = p => floorIndex(Q.quarters, floorIndex(Q.ayahs, (Q.pages[p] ?? words.length) - 1)) / 4 + 1 | 0;
 
+export const hizbOfAyah = a => (floorIndex(Q.quarters, a) >> 2) + 1;
+// أول آية تبدأ في الصفحة، أو الآية الممتدة فيها إن لم تبدأ فيها آية
+export function ayahOnPage(p) {
+  const a = firstAyahOn(p);
+  return Q.ayahs[a] < Q.pages[p - 1] && a < 6235 && pageOf(a + 1) === p ? a + 1 : a;
+}
+
 export function loadTafsir() {
   tafsirPromise ??= fetch('data/tafsir.json').then((r) => {
     if (!r.ok) throw new Error(`tafsir.json ${r.status}`);

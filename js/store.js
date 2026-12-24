@@ -4,8 +4,9 @@ import { dayKey, wirdFor, newKhatma } from './wird.js';
 const KEY = 'mushaf.v1';
 const defaults = () => ({
   v: 1,
-  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', big: 32, tafsir: 19, dwell: 1, dwellSet: true, awake: true, reminder: '20:00' },
-  pos: null,        // { page, ayah }
+  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', big: 32, tafsir: 19, count: 'turn', awake: true, reminder: '20:00' },
+  pos: null,        // آخر صفحة عُرضت: { page }
+  stop: null,       // آخر موضع وضعه القارئ: { kind: 'stop' | 'mark', p, a, passed }
   marks: [],        // آيات: [{ a, t }]
   pageMarks: [],    // صفحات: [{ p, t }]
   khatma: null,
@@ -20,8 +21,11 @@ const listeners = new Set();
 function merge(raw) {
   const d = defaults();
   const out = { ...d, ...raw, settings: { ...d.settings, ...raw?.settings } };
-  // الإصدار الأول كان ينتظر 20 ثانية افتراضيًا، والآن تُحسب الصفحة بمجرد عرضها
-  if (raw?.settings && !raw.settings.dwellSet && raw.settings.dwell === 20) out.settings.dwell = 1;
+  delete out.settings.dwell; delete out.settings.dwellSet; // إعدادات إصدارات سابقة
+  if (raw && raw.stop === undefined) { // موضع محفوظ من إصدار سابق
+    if (raw.pos?.ayah != null) out.stop = { kind: 'stop', p: raw.pos.page, a: raw.pos.ayah };
+    else if (raw.pageMarks?.[0]) out.stop = { kind: 'mark', p: raw.pageMarks[0].p, a: null };
+  }
   return out;
 }
 function read() {
@@ -66,6 +70,7 @@ export function markRead(pages) {
     if (!S.log[t].r.includes(p)) S.log[t].r.push(p);
     if (S.khatma && S.khatma.read[p] === undefined) S.khatma.read[p] = t;
   }
+  if (S.stop && pages.includes(S.stop.p)) S.stop.passed = true;
   syncDone(); save();
   return !was && Boolean(S.log[t].d);
 }
@@ -78,18 +83,23 @@ export function unmarkRead(pages) {
   syncDone(); save();
 }
 
-export function setPos(page, ayah = null) {
-  if (S.pos?.page === page && ayah === null) return;
-  S.pos = { page, ayah }; save();
+export function setPos(page) {
+  if (S.pos?.page === page) return;
+  S.pos = { page }; save();
 }
+export const isStop = a => S.stop?.kind === 'stop' && S.stop.a === a;
+export function setStop(stop) { S.stop = stop; save(); }
 export const isMarked = a => S.marks.some(m => m.a === a);
 export function toggleMark(a) {
   S.marks = isMarked(a) ? S.marks.filter(m => m.a !== a) : [{ a, t: Date.now() }, ...S.marks];
   save(); return isMarked(a);
 }
 export const isPageMarked = p => S.pageMarks.some(m => m.p === p);
-export function togglePageMark(p) {
+export function togglePageMark(p, a) {
   S.pageMarks = isPageMarked(p) ? S.pageMarks.filter(m => m.p !== p) : [{ p, t: Date.now() }, ...S.pageMarks];
+  // العلامة الجديدة هي موضع المتابعة، وإزالتها تزيله
+  if (isPageMarked(p)) S.stop = { kind: 'mark', p, a };
+  else if (S.stop?.kind === 'mark' && S.stop.p === p) S.stop = null;
   save(); return isPageMarked(p);
 }
 export function set(name, value) { S.settings[name] = value; save(); }

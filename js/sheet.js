@@ -1,6 +1,6 @@
 // لوحة التفسير الميسر
 import * as K from './quran.js';
-import { S, isMarked, toggleMark, setPos } from './store.js';
+import { S, isMarked, toggleMark, isStop, setStop } from './store.js';
 import { $, esc, toast } from './ui.js';
 import * as R from './reader.js';
 
@@ -69,6 +69,9 @@ function paintMark() {
   const on = isMarked(ayah), b = $('#t-mark');
   b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
   b.querySelector('span').textContent = on ? 'إزالة العلامة' : 'علامة';
+  const st = isStop(ayah), s = $('#t-stop');
+  s.classList.toggle('on', st); s.setAttribute('aria-pressed', st);
+  s.querySelector('span').textContent = st ? 'إزالة التوقف' : 'توقفت هنا';
 }
 const shareText = () => `﴿${K.ayahText(ayah).replace('۞ ', '')}﴾\n[${K.ayahRef(ayah)}]`;
 
@@ -78,7 +81,12 @@ $('#t-close').onclick = close;
 $('#t-prev').onclick = () => open(ayah - 1);
 $('#t-next').onclick = () => open(ayah + 1);
 $('#t-mark').onclick = () => { toast(toggleMark(ayah) ? 'أُضيفت العلامة، تجدها في الفهرس' : 'أُزيلت العلامة'); paintMark(); };
-$('#t-stop').onclick = () => { setPos(K.pageOf(ayah), ayah); toast('حُفظ موضع التوقف'); };
+$('#t-stop').onclick = () => {
+  const on = !isStop(ayah);
+  setStop(on ? { kind: 'stop', p: K.pageOf(ayah), a: ayah } : null);
+  R.paintStop(); paintMark();
+  toast(on ? 'حُفظ موضع التوقف، تجده في صفحة اليوم' : 'أُزيل موضع التوقف');
+};
 $('#t-copy').onclick = async () => {
   const T = await K.loadTafsir().catch(() => null);
   const text = shareText() + (T ? `\n\nالتفسير الميسر: ${T.tafsir[ayah]}` : '');
