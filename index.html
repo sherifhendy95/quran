@@ -41,17 +41,10 @@
 
 <section id="reader" class="reader" hidden aria-label="المصحف">
   <div id="probe" aria-hidden="true"></div>
-  <header class="rbar">
-    <a class="ib rhome" href="#/" aria-label="اليوم"><svg><use href="#i-day"/></svg></a>
-    <a class="rtitle" href="#/i/surahs"><b id="r-surah"></b><span id="r-juz"></span></a>
-    <button class="ib" id="r-pages" type="button"><svg><use href="#i-two"/></svg></button>
-    <button class="ib" id="r-view" type="button"><svg><use href="#i-text"/></svg></button>
-    <button class="ib" id="r-theme" type="button"><svg><use href="#i-moon"/></svg></button>
-  </header>
   <div class="slides" id="slides" tabindex="0" aria-label="صفحات المصحف"></div>
   <button class="turn next" id="r-next" type="button" aria-label="الصفحة التالية"><svg><use href="#i-left"/></svg></button>
   <button class="turn prev" id="r-prev" type="button" aria-label="الصفحة السابقة"><svg><use href="#i-right"/></svg></button>
-  <footer class="rfoot">
+  <div class="tools" id="r-tools" role="toolbar" aria-label="أدوات القراءة">
     <div class="scrub" role="group" aria-label="التنقل بالأحزاب والصفحات">
       <button type="button" class="hz" id="r-hprev"></button>
       <div class="track">
@@ -61,13 +54,17 @@
       </div>
       <button type="button" class="hz" id="r-hnext"></button>
     </div>
+    <a class="ib rhome" href="#/" aria-label="اليوم" title="اليوم"><svg><use href="#i-day"/></svg></a>
+    <button class="ib" id="r-pages" type="button"><svg><use href="#i-two"/></svg></button>
+    <button class="ib" id="r-view" type="button"><svg><use href="#i-text"/></svg></button>
+    <button class="ib" id="r-theme" type="button"><svg><use href="#i-moon"/></svg></button>
+    <button class="pageno" id="r-page" type="button"><b id="r-no"></b><span id="r-sub"></span></button>
     <button class="readbtn" id="r-read" type="button" aria-pressed="false">
       <svg viewBox="0 0 24 24" class="ring"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.4l3 3 6-6.6"/></svg>
       <span id="r-readlabel"></span>
     </button>
-    <button class="pageno" id="r-page" type="button"></button>
-    <span class="rwird" id="r-wird"></span>
-  </footer>
+    <button class="ib" id="r-hide" type="button" aria-label="إخفاء الأدوات" title="إخفاء الأدوات"><svg viewBox="0 0 24 24"><path d="M6 9.500l6 6 6-6"/></svg></button>
+  </div>
 </section>
 
 <aside id="sheet" class="sheet" hidden role="dialog" aria-labelledby="t-title">
