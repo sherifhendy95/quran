@@ -132,7 +132,7 @@ input[type=range] { accent-color: var(--turq); width: 100%; height: 32px; }
 #r-mark.on svg { fill: currentColor; }
 .pg.open { display: flex; flex-direction: column; justify-content: center; }
 .two .spread { gap: 0; } .two .pg { box-sizing: content-box; padding: 8px var(--side); } .two .pg:first-child { border-left: 1px solid var(--line); }
-.big .pg { width: min(100vw - 36px, 700px); padding: 14px 0 28px; } .big .pg, .big .flow { line-height: 2.050; } .big .ln { height: auto; min-height: 2em; } .big .sura { margin: .3em 0; font-size: min(1em, calc((100vw - 36px) / 17.6)); height: 2em; } .flow { text-align: justify; text-align-last: center; }
+.big .pg { width: var(--bw); padding: 14px 0 28px; } .big.two .pg { padding: 14px var(--side) 28px; } .big .spread { margin-block: 0; } .big.two .turn { width: 26px; } .big.two .next { left: 0; } .big.two .prev { right: 0; } .big .pg, .big .flow { line-height: 2.050; } .big .ln { height: auto; min-height: 2em; } .big .sura { margin: .3em 0; font-size: min(1em, calc(var(--bw) / 17.6)); height: 2em; } .flow { text-align: justify; text-align-last: center; }
 
 /* ---------- التفسير ---------- */
 .sheet { position: fixed; z-index: 10; inset: auto 0 0; max-height: 66dvh; display: flex; flex-direction: column; background: var(--paper); border-top: 3px solid var(--saffron); border-radius: 16px 16px 0 0; box-shadow: 0 -10px 40px rgb(4 30 34 / .22); animation: up .22s ease-out; } @keyframes up { from { translate: 0 40%; opacity: 0; } }
