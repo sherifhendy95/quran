@@ -1,0 +1,68 @@
+// node tools/test.mjs — اختبارات البيانات وحساب الورد والبحث
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as W from '../js/wird.js';
+import * as K from '../js/quran.js';
+const root = path.resolve(import.meta.dirname, '..');
+const json = f => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
+const Q = K.init(json('data/quran.json')), T = json('data/tafsir.json');
+
+// البيانات
+assert.equal(Q.ayahs.length, 6236); assert.equal(Q.surahs.length, 114); assert.equal(Q.pages.length, 604);
+assert.equal(Q.surahs.reduce((n, s) => n + s.count, 0), 6236);
+assert.equal(Q.words.length, Q.plain.length); assert.equal(Q.quarters.length, 240); assert.equal(Q.sajdas.length, 15);
+assert.equal(Q.lines.length, Q.widths.length);
+assert.equal(T.tafsir.length, 6236); assert.ok(T.tafsir.every(t => t.length > 10)); assert.equal(Object.keys(T.intro).length, 114);
+for (let p = 1; p <= 604; p++) { // كل صفحة 15 سطرًا بعناوين السور والبسملة، والصفحتان 1 و2 ثمانية
+  const e = Q.pages[p] ?? Q.words.length;
+  let n = Q.lines.filter(l => l >= Q.pages[p - 1] && l < e).length;
+  Q.surahs.forEach((s, i) => { const w = Q.ayahs[s.first]; if (w >= Q.pages[p - 1] && w < e) { assert.ok(Q.lines.includes(w)); n += i === 0 || i === 8 ? 1 : 2; } });
+  assert.equal(n, p < 3 ? 8 : 15, `page ${p}`);
+}
+assert.equal(K.pageOf(Q.surahFirst[17]), 293); // الكهف
+assert.equal(K.juzStartPage(30), 582); assert.equal(K.juzOfPage(604), 30);
+assert.equal(K.ayahRef(261), 'سورة البَقَرَة، الآية ٢٥٥');
+
+// مقارنة مستقلة مع إصدار مجمع الملك فهد 18 إن وُجد
+const ref = process.argv[2];
+if (ref) {
+  const norm = s => [...s.normalize('NFC').replace(/[\s\u00a0٠-٩\u0640\u200f]/g, '').replace(/\u08f0/g, '\u0657').replace(/\u08f1/g, '\u065e').replace(/\u08f2/g, '\u0656')].sort().join('');
+  const v18 = JSON.parse(fs.readFileSync(ref, 'utf8').replace(/^\uFEFF/, ''));
+  const diff = v18.filter((a, i) => norm(a.aya_text) !== norm(K.ayahText(i))).map(a => `${a.sora}:${a.aya_no}`);
+  assert.deepEqual(diff, ['11:41', '52:37']); // اختلاف ترميز الإمالة، وموضع السين الصغيرة
+  assert.ok(v18.every((a, i) => a.page === K.pageOf(i)));
+  console.log('مطابق لإصدار 18 في', 6236 - diff.length, 'آية');
+}
+
+// الورد
+const D = '2026-03-01', day = n => W.addDays(D, n);
+let k = W.newKhatma({ mode: 'days', days: 30 }, 1, D), w = W.wirdFor(k, D);
+assert.equal(w.pages.length, 21); assert.equal(w.next, 1); assert.equal(w.finish, day(28));
+w.pages.slice(0, 5).forEach(p => { k.read[p] = D; });
+w = W.wirdFor(k, D); assert.equal(w.pages.length, 21); assert.equal(w.done.length, 5); assert.equal(w.next, 6); assert.ok(!w.complete);
+w = W.wirdFor(k, day(3)); assert.equal(w.pages[0], 6); assert.equal(w.pages.length, Math.ceil(599 / 27)); // الفائت يُوزع
+for (let d = 0, kk = W.newKhatma({ mode: 'days', days: 30 }, 1, D); d < 30; d++) { // الالتزام يختم في الموعد
+  const x = W.wirdFor(kk, day(d)); x.pages.forEach(p => { kk.read[p] = day(d); });
+  if (d === 29) assert.ok(W.wirdFor(kk, day(d)).khatmaDone);
+}
+w = W.wirdFor(k, day(40)); assert.equal(w.pages.length, 21); // بعد الموعد يعود للمعدل الأصلي
+k = W.newKhatma({ mode: 'pages', pages: 10 }, 101, D); w = W.wirdFor(k, D);
+assert.deepEqual([w.pages[0], w.pages.length, w.readCount], [101, 10, 100]);
+for (let p = 101; p <= 600; p++) k.read[p] = D;
+w = W.wirdFor(k, day(1)); assert.deepEqual(w.pages, [601, 602, 603, 604]);
+assert.equal(W.streak({ [day(0)]: { d: 1 }, [day(1)]: { d: 1 } }, day(2)), 2);
+assert.equal(W.streak({ [day(0)]: { d: 1 } }, day(2)), 0);
+assert.equal(W.daysBetween('2026-03-28', '2026-03-30'), 2);
+
+// البحث
+const first = q => { const h = K.search(q).hits[0]; return h && `${K.surahOf(h.ayah) + 1}:${K.numberOf(h.ayah)}`; };
+assert.equal(first('يا أيها الذين آمنوا كتب عليكم الصيام'), '2:183');
+assert.equal(first('ياايها الناس اعبدوا'), '2:21');
+assert.equal(first('الله لا إله إلا هو الحي القيوم لا تأخذه'), '2:255');
+assert.equal(first('ها أنتم هؤلاء حاججتم'), '3:66');
+assert.equal(first('مالي لا أرى الهدهد'), '27:20');
+assert.equal(K.search('٢:٢٥٥').jump.ayah, 261); assert.equal(K.search('البقرة 255').jump.ayah, 261);
+assert.equal(K.search('٣٠٠').jump.page, 300); assert.deepEqual(K.search('الكهف').surahs, [17]);
+assert.equal(K.search('xyz').hits.length, 0);
+console.log('كل الاختبارات ناجحة');
