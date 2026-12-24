@@ -4,9 +4,10 @@ import { dayKey, wirdFor, newKhatma } from './wird.js';
 const KEY = 'mushaf.v1';
 const defaults = () => ({
   v: 1,
-  settings: { theme: 'auto', view: 'mushaf', big: 32, tafsir: 19, dwell: 20, awake: true, reminder: '20:00' },
+  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', big: 32, tafsir: 19, dwell: 1, dwellSet: true, awake: true, reminder: '20:00' },
   pos: null,        // { page, ayah }
-  marks: [],        // [{ a, t }]
+  marks: [],        // آيات: [{ a, t }]
+  pageMarks: [],    // صفحات: [{ p, t }]
   khatma: null,
   log: {},          // { '2026-01-31': { r: [صفحات], d: 1 } }
   finished: [],     // [{ start, end }]
@@ -18,7 +19,10 @@ const listeners = new Set();
 
 function merge(raw) {
   const d = defaults();
-  return { ...d, ...raw, settings: { ...d.settings, ...raw?.settings } };
+  const out = { ...d, ...raw, settings: { ...d.settings, ...raw?.settings } };
+  // الإصدار الأول كان ينتظر 20 ثانية افتراضيًا، والآن تُحسب الصفحة بمجرد عرضها
+  if (raw?.settings && !raw.settings.dwellSet && raw.settings.dwell === 20) out.settings.dwell = 1;
+  return out;
 }
 function read() {
   try { return merge(JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { return defaults(); }
@@ -82,6 +86,11 @@ export const isMarked = a => S.marks.some(m => m.a === a);
 export function toggleMark(a) {
   S.marks = isMarked(a) ? S.marks.filter(m => m.a !== a) : [{ a, t: Date.now() }, ...S.marks];
   save(); return isMarked(a);
+}
+export const isPageMarked = p => S.pageMarks.some(m => m.p === p);
+export function togglePageMark(p) {
+  S.pageMarks = isPageMarked(p) ? S.pageMarks.filter(m => m.p !== p) : [{ p, t: Date.now() }, ...S.pageMarks];
+  save(); return isPageMarked(p);
 }
 export function set(name, value) { S.settings[name] = value; save(); }
 

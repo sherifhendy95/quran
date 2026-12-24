@@ -57,6 +57,9 @@ export function quarterLabel(p) {
   return `${['', 'ربع ', 'نصف ', 'ثلاثة أرباع '][i % 4]}الحزب ${ar(hizb)}`;
 }
 
+export const hizbStart = h => Q.quarters[(h - 1) * 4];
+export const hizbOfPage = p => floorIndex(Q.quarters, floorIndex(Q.ayahs, (Q.pages[p] ?? words.length) - 1)) / 4 + 1 | 0;
+
 export function loadTafsir() {
   tafsirPromise ??= fetch('data/tafsir.json').then((r) => {
     if (!r.ok) throw new Error(`tafsir.json ${r.status}`);

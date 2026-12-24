@@ -1,5 +1,5 @@
 import * as K from './quran.js';
-import { S, onChange, startKhatma, changePlan, closeKhatma, wird, today, toggleMark, set, exportJSON, importJSON, saveFailed } from './store.js';
+import { S, onChange, startKhatma, changePlan, closeKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
 import { addDays, streak, TOTAL } from './wird.js';
 import * as R from './reader.js';
 import * as T from './sheet.js';
@@ -36,6 +36,7 @@ function home() {
       <span class="r1">${pos ? 'تابع القراءة' : 'ابدأ القراءة'}</span>
       <b>سُورَةُ ${pos?.ayah != null ? K.Q.surahs[K.surahOf(pos.ayah)].name : nameOnPage(page)}</b>
       <span class="r2">${where}</span></button>
+    ${S.pageMarks.length ? `<section class="pmarks"><h2>علاماتك</h2><div>${S.pageMarks.slice(0, 4).map(m => `<button type="button" data-page="${m.p}"><svg><use href="#i-mark"/></svg>${nameOnPage(m.p)}، صفحة ${ar(m.p)}</button>`).join('')}</div></section>` : ''}
     ${w ? wirdHTML(w) : planForm()}
     ${w ? khatmaHTML(w) : ''}
     ${daysHTML()}
@@ -138,8 +139,9 @@ function indexView(tab = 'surahs') {
   const main = $('#i-main');
   function paint() { if (query.trim()) results(main); else tabs(main, tab); }
   main.onclick = (e) => {
-    const x = e.target.closest('[data-page],[data-ayah],[data-del]'); if (!x) return;
+    const x = e.target.closest('[data-page],[data-ayah],[data-del],[data-delp]'); if (!x) return;
     if (x.dataset.del) { toggleMark(+x.dataset.del); paint(); toast('أُزيلت العلامة'); return; }
+    if (x.dataset.delp) { togglePageMark(+x.dataset.delp); paint(); toast('أُزيلت العلامة'); return; }
     if (x.dataset.ayah) openAyah(+x.dataset.ayah); else openPage(+x.dataset.page);
   };
   paint();
@@ -160,8 +162,10 @@ function tabs(main, tab) {
     }).join('')}</ul>`;
   }
   if (tab === 'marks') {
-    body = S.marks.length ? `<ul class="rows">${S.marks.map(m => `<li class="mk"><button type="button" class="row" data-ayah="${m.a}"><span class="mt"><span class="q">${K.ayahText(m.a)}</span><span class="meta">${K.ayahRef(m.a)}، صفحة ${ar(K.pageOf(m.a))}</span></span></button><button type="button" class="ib" data-del="${m.a}" aria-label="إزالة علامة ${esc(K.ayahRef(m.a))}"><svg><use href="#i-x"/></svg></button></li>`).join('')}</ul>`
-      : '<p class="empty">لا علامات بعد. اضغط على أي آية في المصحف ثم اختر «علامة» لتجدها هنا.</p>';
+    const del = (k, v, label) => `<button type="button" class="ib" data-${k}="${v}" aria-label="إزالة علامة ${esc(label)}"><svg><use href="#i-x"/></svg></button>`;
+    const pageRows = S.pageMarks.map(m => `<li class="mk"><button type="button" class="row" data-page="${m.p}"><svg class="pm"><use href="#i-mark"/></svg><b class="q">${nameOnPage(m.p)}</b><span class="meta">صفحة ${ar(m.p)}، الجزء ${ar(K.juzOfPage(m.p))}</span></button>${del('delp', m.p, `صفحة ${ar(m.p)}`)}</li>`).join('');
+    body = S.marks.length || pageRows ? `<ul class="rows">${pageRows}${S.marks.map(m => `<li class="mk"><button type="button" class="row" data-ayah="${m.a}"><span class="mt"><span class="q">${K.ayahText(m.a)}</span><span class="meta">${K.ayahRef(m.a)}، صفحة ${ar(K.pageOf(m.a))}</span></span></button>${del('del', m.a, K.ayahRef(m.a))}</li>`).join('')}</ul>`
+      : '<p class="empty">لا علامات بعد. ضع علامة على صفحة من الشريط أعلى المصحف، أو اضغط على آية ثم اختر «علامة».</p>';
   }
   main.innerHTML = `<nav class="tabs" aria-label="أقسام الفهرس">${t('surahs', 'السور')}${t('juz', 'الأجزاء والأحزاب')}${t('marks', 'العلامات')}</nav>${body}`;
 }
@@ -191,13 +195,14 @@ async function settings() {
     <section><h2>القراءة</h2>
       <div class="opt"><span>المظهر</span>${choice('theme', [['light', 'نهاري'], ['dark', 'ليلي'], ['auto', 'حسب الجهاز']])}</div>
       <div class="opt"><span>عرض الصفحة</span>${choice('view', [['mushaf', 'كالمصحف'], ['big', 'خط كبير']])}</div>
+      <div class="opt"><span>عدد الصفحات المعروضة</span>${choice('pages', [['one', 'صفحة'], ['two', 'صفحتان'], ['auto', 'حسب الشاشة']])}</div>
       <label class="opt"><span>حجم الخط الكبير</span><input type="range" name="big" min="24" max="52" step="2" value="${s.big}"></label>
       <p class="sample q" id="s-big">${K.basmala()}</p>
       <label class="opt"><span>حجم خط التفسير</span><input type="range" name="tafsir" min="15" max="28" value="${s.tafsir}"></label>
       <p class="sample naskh" id="s-taf">أبتدئ قراءة القرآن باسم الله مستعينًا به</p>
       <label class="opt"><span>إبقاء الشاشة مضاءة أثناء القراءة</span><input type="checkbox" name="awake"${s.awake ? ' checked' : ''}></label></section>
     <section><h2>الورد والمتابعة</h2>
-      <div class="opt"><span>تُحسب الصفحة مقروءة بعد</span>${choice('dwell', [[10, '١٠ ث'], [20, '٢٠ ث'], [40, '٤٠ ث'], [0, 'يدويًا']])}</div>
+      <div class="opt"><span>متى تُحسب الصفحة مقروءة؟</span>${choice('dwell', [[1, 'فور تصفحها'], [20, 'بعد ٢٠ ث'], [40, 'بعد ٤٠ ث'], [0, 'يدويًا']])}</div>
       <p class="muted">يمكنك دائمًا وضع علامة القراءة أو إزالتها من أسفل صفحة المصحف.</p>
       ${w ? `<div class="opt"><span>الخطة: ${S.khatma.plan.mode === 'days' ? `ختمة في ${daysN(S.khatma.plan.days)}` : `${pagesN(S.khatma.plan.pages)} كل يوم`}</span><button class="btn quiet" type="button" id="s-plan">عدّل الخطة</button></div>
       <div class="opt"><span>إلغاء الختمة الحالية</span><button class="btn quiet danger" type="button" id="s-reset">ألغِ الختمة</button></div>` : '<div class="opt"><span>لم تبدأ ختمة بعد</span><a class="btn quiet" href="#/">أنشئ وردًا</a></div>'}
@@ -242,11 +247,12 @@ function reminder() {
 /* ================= التنقل ================= */
 function jumpDialog() {
   const p = R.currentPages()[0];
-  dialog(`<form id="jf"><h2>انتقل إلى صفحة</h2><label class="num"><span>من ١ إلى ٦٠٤</span><input id="jn" type="number" inputmode="numeric" min="1" max="604" required value="${p}"></label>
+  dialog(`<form id="jf"><h2>انتقل إلى صفحة أو حزب</h2><label class="num"><span>من ١ إلى ٦٠٤</span><input id="jn" type="number" inputmode="numeric" min="1" max="604" required value="${p}"></label>
+ <label class="num"><span>أو الحزب</span><select id="jh">${Array.from({ length: 60 }, (_, i) => `<option value="${i + 1}"${i + 1 === K.hizbOfPage(p) ? ' selected' : ''}>${ar(i + 1)}</option>`).join('')}</select></label>
     <input id="jr" type="range" min="1" max="604" value="${p}" aria-label="الصفحة"><p class="muted" id="jt"></p>
     <div class="acts"><button class="btn">انتقل</button><button class="btn quiet" type="button" data-close>إلغاء</button></div></form>`, (d) => {
-    const n = $('#jn'), r = $('#jr'), t = () => { const v = +n.value; $('#jt').textContent = v >= 1 && v <= 604 ? `سورة ${nameOnPage(v)}، الجزء ${ar(K.juzOfPage(v))}` : ''; };
-    n.oninput = () => { r.value = n.value; t(); }; r.oninput = () => { n.value = r.value; t(); }; t(); n.select();
+    const n = $('#jn'), r = $('#jr'), h = $('#jh'), t = () => { const v = +n.value; if (v >= 1 && v <= 604) h.value = K.hizbOfPage(v); $('#jt').textContent = v >= 1 && v <= 604 ? `سورة ${nameOnPage(v)}، الجزء ${ar(K.juzOfPage(v))}` : ''; };
+    n.oninput = () => { r.value = n.value; t(); }; r.oninput = () => { n.value = r.value; t(); }; h.onchange = () => { n.value = r.value = K.pageOf(K.hizbStart(+h.value)); t(); }; t(); n.select();
     $('#jf').onsubmit = (e) => { e.preventDefault(); d.close(); R.goPage(+n.value); };
   });
 }

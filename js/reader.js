@@ -1,7 +1,7 @@
 // عارض المصحف: تقليب أفقي، صفحة كالمصحف أو خط كبير، وعدّ القراءة
 import * as K from './quran.js';
-import { S, isRead, isReadToday, markRead, unmarkRead, setPos, wird } from './store.js';
-import { $, esc, toast, theme } from './ui.js';
+import { S, set, isRead, isReadToday, markRead, unmarkRead, setPos, wird, isPageMarked, togglePageMark } from './store.js';
+import { $, $$, esc, toast, theme, dialog } from './ui.js';
 
 const box = $('#slides'), root = $('#reader');
 const { ar, PAGE_EM, TOTAL_PAGES } = K;
@@ -66,7 +66,26 @@ function fill(i) {
   if (!el || el.dataset.on) return;
   el.dataset.on = '1';
   el.innerHTML = `<div class="spread">${pagesOf(i).map(pageHTML).join('')}</div>`;
+  ribbons(el);
   if (selected !== null) paint(el);
+}
+// شريط العلامة يتدلى من أعلى الصفحة عند حافتها الخارجية
+function ribbons(el) {
+  for (const r of $$('.rib', el)) r.remove();
+  for (const p of pagesOf(+el.dataset.i)) {
+    if (isPageMarked(p)) el.insertAdjacentHTML('beforeend', `<i class="rib${spread && p % 2 ? ' right' : ''}" aria-hidden="true"></i>`);
+  }
+}
+function markPage(p) {
+  toast(togglePageMark(p) ? `وُضعت علامة على صفحة ${ar(p)}` : `أُزيلت علامة صفحة ${ar(p)}`);
+  ribbons(slides[cur]); chrome();
+}
+function askMark() {
+  const ps = currentPages();
+  if (ps.length === 1) { markPage(ps[0]); return; }
+  dialog(`<h2>علامة على أي صفحة؟</h2><div class="acts">${ps.map(p => `<button class="btn quiet" type="button" data-p="${p}">${isPageMarked(p) ? 'أزل علامة صفحة' : 'صفحة'} ${ar(p)}</button>`).join('')}</div>`, (d) => {
+    for (const b of $$('[data-p]', d)) b.onclick = () => { d.close(); markPage(+b.dataset.p); };
+  });
 }
 function window_(i) {
   for (let k = Math.max(0, i - 2); k <= Math.min(slides.length - 1, i + 2); k++) fill(k);
@@ -84,13 +103,16 @@ function layout() {
   big = S.settings.view === 'big';
   const pad = w < 600 ? 12 : 44, vpad = w < 600 ? 10 : 44;
   const byH = (h - vpad) / 15 / 1.72;
-  const two = Math.min(byH, (w / 2 - pad * 1.5) / PAGE_EM);
-  spread = !big && w > h * 1.2 && two >= 17;
-  let fs = spread ? two : Math.min(byH, (w - pad * 2) / PAGE_EM), lh;
-  if (fs < 15.5 || (!spread && h < 420)) { fs = Math.min(26, (w - pad * 2) / PAGE_EM); lh = fs * 1.85; }
+  const side = w < 900 ? 10 : 28, twoW = (w / 2 - side * 2 - (w < 900 ? 0 : 16)) / PAGE_EM, mode = S.settings.pages;
+  spread = !big && (mode === 'auto' ? w > h * 1.2 && Math.min(byH, twoW) >= 17 : mode === 'two');
+  const byW = spread ? twoW : (w - pad * 2) / PAGE_EM;
+  let fs = Math.min(byH, byW), lh;
+  // الشاشة القصيرة: خط أوضح مع تمرير رأسي بدل تصغير الصفحة كلها
+  if ((fs < 15.5 && byW > fs) || h < 420) { fs = Math.min(26, byW); lh = fs * 1.85; }
   else lh = Math.min((h - vpad) / 15, fs * 2.15);
   root.style.setProperty('--fs', `${(big ? S.settings.big : fs).toFixed(3)}px`);
   root.style.setProperty('--lh', `${lh.toFixed(3)}px`);
+  root.style.setProperty('--side', `${side}px`);
   root.classList.toggle('big', big); root.classList.toggle('two', spread);
   if (!slides.length || wasSpread !== spread || wasBig !== big) {
     const n = spread ? TOTAL_PAGES / 2 : TOTAL_PAGES;
@@ -114,6 +136,7 @@ export function chrome() {
   $('#r-juz').textContent = `الجزء ${ar(K.juzOfPage(ps[0]))}، ${K.quarterLabel(ps.at(-1))}`;
   $('#r-page').textContent = `صفحة ${ps.map(ar).join(' و')}`;
   $('#r-page').setAttribute('aria-label', `صفحة ${ps.map(ar).join(' و')}، انتقل إلى صفحة أخرى`);
+  scrub(ps);
   const read = ps.every(isRead), btn = $('#r-read');
   btn.setAttribute('aria-pressed', read);
   btn.classList.toggle('on', read);
@@ -127,11 +150,50 @@ export function chrome() {
   const v = $('#r-view');
   v.setAttribute('aria-label', big ? 'عرض الصفحة كالمصحف' : 'عرض بخط كبير'); v.title = v.getAttribute('aria-label');
   v.classList.toggle('on', big);
+  const mk = $('#r-mark'), marked = ps.some(isPageMarked);
+  mk.classList.toggle('on', marked); mk.setAttribute('aria-pressed', marked);
+  mk.setAttribute('aria-label', marked && ps.length === 1 ? 'إزالة علامة الصفحة' : 'ضع علامة على الصفحة'); mk.title = mk.getAttribute('aria-label');
+  const pg = $('#r-pages');
+  pg.hidden = big; pg.setAttribute('aria-label', spread ? 'عرض صفحة واحدة' : 'عرض صفحتين'); pg.title = pg.getAttribute('aria-label');
+  pg.querySelector('use').setAttribute('href', spread ? '#i-one' : '#i-two');
   const dark = document.documentElement.dataset.theme === 'dark', b = $('#r-theme');
   b.setAttribute('aria-label', dark ? 'الوضع النهاري' : 'الوضع الليلي'); b.title = b.getAttribute('aria-label');
   b.querySelector('use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
   $('#r-prev').disabled = cur === 0; $('#r-next').disabled = cur === slides.length - 1;
 }
+
+/* ---------- شريط التنقل بالأحزاب والصفحات ---------- */
+const range = $('#r-range'), bubble = $('#r-bubble');
+let dragging = false, targets = [null, null];
+function scrub(ps) {
+  const h = K.hizbOfPage(ps.at(-1)), atStart = ps.includes(K.pageOf(K.hizbStart(h)));
+  // من وسط الحزب يعود الزر الأيمن إلى أوله، ومن أوله إلى الحزب السابق
+  targets = [atStart ? h - 1 : h, h + 1];
+  [['#r-hprev', targets[0]], ['#r-hnext', targets[1]]].forEach(([id, t]) => {
+    const b = $(id), ok = t >= 1 && t <= 60;
+    b.disabled = !ok; b.innerHTML = ok ? `<span>الحزب</span> ${ar(t)}` : '';
+    b.setAttribute('aria-label', ok ? `انتقل إلى أول الحزب ${ar(t)}` : 'لا يوجد حزب');
+  });
+  if (!dragging) range.value = ps[0];
+  range.setAttribute('aria-valuetext', `صفحة ${ps.map(ar).join(' و')}`);
+  // خط قصير لكل حزب، وأطول لأول الجزء، ودائرة لكل علامة
+  const x = p => 604 - p;
+  $('#r-ticks').innerHTML = `<path class="base" d="M0 10H603"/><path class="fill" d="M${x(ps[0])} 10H603"/>`
+    + Array.from({ length: 60 }, (_, i) => { const v = x(K.pageOf(K.hizbStart(i + 1))), l = i % 2 ? 3 : 6; return `<path class="t" d="M${v} ${10 - l}V${10 + l}"/>`; }).join('')
+    + S.pageMarks.map(m => `<path class="m" d="M${x(m.p)} 1V19"/>`).join('');
+}
+function showBubble() {
+  const p = +range.value;
+  bubble.hidden = false;
+  bubble.innerHTML = `<b>صفحة ${ar(p)}</b><span>${K.Q.surahs[K.surahsOn(p).at(-1)].name}، الحزب ${ar(K.hizbOfPage(p))}</span>`;
+  const w = range.clientWidth - 22, at = 11 + w * (604 - p) / 603, half = bubble.offsetWidth / 2, r = range.getBoundingClientRect();
+  bubble.style.left = `${Math.min(innerWidth - half - 6 - r.left, Math.max(half + 6 - r.left, at))}px`;
+}
+range.addEventListener('input', () => { dragging = true; showBubble(); });
+range.addEventListener('change', () => { dragging = false; bubble.hidden = true; goPage(+range.value); });
+for (const e of ['pointercancel', 'blur']) range.addEventListener(e, () => { dragging = false; bubble.hidden = true; });
+$('#r-hprev').onclick = () => goAyah(K.hizbStart(targets[0]));
+$('#r-hnext').onclick = () => goAyah(K.hizbStart(targets[1]));
 
 /* ---------- عدّ القراءة ---------- */
 function resetTimer() { elapsed = 0; handled = currentPages().every(isReadToday); posDone = false; ring(0); }
@@ -145,9 +207,10 @@ setInterval(() => {
   if (!active || document.hidden) return;
   elapsed += dt;
   if (!posDone && elapsed > 5) { posDone = true; const p = currentPages(); if (!p.includes(S.pos?.page)) setPos(p[0]); }
-  const need = S.settings.dwell * currentPages().length;
+  // «فورًا» = ثانية واحدة، حتى لا تُحسب صفحات مرّت أثناء التقليب السريع
+  const need = S.settings.dwell === 1 ? 1 : S.settings.dwell * currentPages().length;
   if (!need || handled) return;
-  ring(Math.min(1, elapsed / need));
+  if (need > 1) ring(Math.min(1, elapsed / need));
   if (elapsed >= need) complete(currentPages());
 }, 250);
 
@@ -242,6 +305,12 @@ export function setup(handlers) {
     if (ps.every(isRead)) { unmarkRead(ps); handled = true; chrome(); } else complete(ps);
   };
   $('#r-theme').onclick = () => { theme.toggle(); chrome(); };
+  $('#r-mark').onclick = askMark;
+  $('#r-pages').onclick = () => {
+    const keep = currentPages().includes(S.pos?.page) ? S.pos.page : currentPages()[0];
+    set('pages', spread ? 'one' : 'two'); page = keep; layout(); resetTimer();
+    if (spread && box.clientWidth < 600) toast('أدر الهاتف بالعرض لتكبر الصفحتان');
+  };
   $('#r-view').onclick = handlers.view;
   $('#r-page').onclick = handlers.jump;
   let t; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(layout, 60); }).observe(box);
