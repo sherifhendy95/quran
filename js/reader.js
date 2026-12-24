@@ -79,7 +79,7 @@ function leafHTML(p) {
   const sheets = 1 + Math.round(5 * (right ? p : TOTAL_PAGES - p) / TOTAL_PAGES);
   return `<section class="leaf ${right ? 'r' : 'l'}" style="--n:${sheets}">
     <header>${right ? mark + name + juz : name + juz + mark}</header>${textHTML(p)}
-    <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-index="surahs" aria-label="صفحة ${ar(p)}، افتح الفهرس"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button><button class="ltools" type="button" aria-label="أدوات القراءة" title="أدوات القراءة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></footer></section>`;
+    <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-index="surahs" aria-label="صفحة ${ar(p)}، افتح الفهرس"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button><button class="ltools" type="button" aria-label="إظهار الأدوات" title="إظهار الأدوات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></footer></section>`;
 }
 
 function slide(i) {
@@ -116,8 +116,9 @@ function layout() {
   finish();
   big = S.settings.view === 'big';
   const roomy = w >= 700 && h >= 600, probe = getComputedStyle($('#probe'));
-  const head = roomy ? 50 : 40, foot = roomy ? 52 : 42;
-  const free = h - parseFloat(probe.paddingTop) - parseFloat(probe.paddingBottom) - head - foot - (roomy ? 10 : 2);
+  // مع شريط الأدوات يحل رقم الصفحة فيه محل ذيلها
+  const bare = !S.settings.tools, head = roomy ? 50 : 40, foot = !bare ? 8 : roomy ? 52 : 42;
+  const free = h - parseFloat(probe.paddingTop) - (bare ? parseFloat(probe.paddingBottom) : 0) - head - foot - (roomy ? 10 : 2);
   const byH = free / 15 / 1.66, mode = S.settings.pages;
   const side2 = w < 900 ? 16 : Math.max(40, w * .034), side1 = w < 600 ? 15 : 52;
   const twoW = (w / 2 - side2 * 2) / PAGE_EM;
@@ -222,32 +223,27 @@ box.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 /* ---------- الأدوات ---------- */
-let barTimer;
-export function bars(on, auto = 0) {
-  clearTimeout(barTimer);
-  root.classList.toggle('bare', !on);
-  for (const b of [$('.rbar'), $('.rfoot')]) b.inert = !on;
-  if (on && auto) barTimer = setTimeout(() => { if (!$('#dlg').open) bars(false); }, auto);
+// الشريط ثابت، لا يظهر ولا يختفي إلا بضغطة من القارئ، ويُحفظ اختياره
+function tools(on) {
+  set('tools', on); applyTools(); layout();
+  $(on ? '#r-hide' : '.slide.on .leaf:last-child .ltools')?.focus({ preventScroll: true });
 }
-const barsOn = () => !root.classList.contains('bare');
+function applyTools() { root.classList.toggle('bare', !S.settings.tools); $('#r-tools').hidden = !S.settings.tools; }
 export function chrome() {
   if (!active) return;
-  const { Q } = K, ps = currentPages();
-  const names = [...new Set(ps.flatMap(K.surahsOn))].map(s => Q.surahs[s].name);
-  $('#r-surah').textContent = names.length > 2 ? `${names[0]} – ${names.at(-1)}` : names.join('، ');
-  $('#r-juz').textContent = `الجزء ${ar(K.juzOfPage(ps[0]))}، ${K.quarterLabel(ps.at(-1))}`;
-  $('#r-page').textContent = `صفحة ${ps.map(ar).join(' و')}`;
+  const ps = currentPages();
+  $('#r-no').innerHTML = `<i>صفحة </i>${ps.map(ar).join(' و')}`;
   $('#r-page').setAttribute('aria-label', `صفحة ${ps.map(ar).join(' و')}، افتح الفهرس`);
   scrub(ps);
   const read = ps.every(isRead), btn = $('#r-read');
   btn.setAttribute('aria-pressed', read); btn.classList.toggle('on', read);
-  $('#r-readlabel').textContent = read ? 'مقروءة' : 'قرأتها';
-  const w = wird(); let t = '';
+  $('#r-readlabel').textContent = read ? 'مقروءة' : 'قرأتها'; btn.title = $('#r-readlabel').textContent;
+  const w = wird(); let t = K.quarterLabel(ps.at(-1));
   if (w && !w.khatmaDone) {
     const left = w.pages.length - w.done.length;
     t = left ? `بقي ${ar(left)} من الورد` : 'تم ورد اليوم';
   }
-  $('#r-wird').textContent = t;
+  $('#r-sub').textContent = t;
   const v = $('#r-view');
   v.setAttribute('aria-label', big ? 'عرض الصفحة كالمصحف' : 'عرض بخط كبير'); v.title = v.getAttribute('aria-label');
   v.classList.toggle('on', big);
@@ -375,27 +371,23 @@ async function wake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (active) { wake(!document.hidden); chrome(); } });
 
-export function enter(quiet = false) {
-  const was = active;
+export function enter() {
   root.hidden = false; active = true; last = performance.now();
+  applyTools();
   layout(); repaint(); resetTimer(); showPulse(); wake(true); K.loadTafsir().catch(() => {});
-  if (!was) {
-    bars(!quiet, 3500);
-    if (S.settings.hint !== 2) { set('hint', 2); toast('اضغط على النقاط أسفل الصفحة أو على هامشها لإظهار الأدوات'); }
-  }
 }
 export function repaint() { chrome(); paintStop(); ribbons(); }
 export function leave(browsing = false) {
   finish();
   // لا صفحة بعد الأخيرة تُصفح إليها، فتُحسب عند الخروج منها
   if (!browsing && active && count && cur === count - 1) turned(cur);
-  active = false; root.hidden = true; clearTimeout(barTimer); wake(false);
+  active = false; root.hidden = true; wake(false);
 }
 export function setPage(p) { page = p; }
 export function refresh() { laid = ''; layout(); }
 
 export function setup(handlers) {
-  onAyah = handlers.ayah; onTurn = () => { if (barsOn()) bars(false); handlers.turn(); };
+  onAyah = handlers.ayah; onTurn = handlers.turn;
   box.addEventListener('click', (e) => {
     if (swallow) { swallow = false; return; } // نهاية سحب لا ضغطة
     const m = e.target.closest('[data-mark]'), a = e.target.closest('.a');
@@ -403,7 +395,8 @@ export function setup(handlers) {
     if (m) markPage(+m.dataset.mark);
     else if (x) handlers.index(x.dataset.index);
     else if (a) onAyah(+a.dataset.a);
-    else if (!onAyah(null)) bars(!barsOn());
+    else if (e.target.closest('.ltools')) tools(true);
+    else onAyah(null);
   });
   box.addEventListener('keydown', (e) => {
     const a = e.target.closest('.a');
@@ -416,8 +409,7 @@ export function setup(handlers) {
   });
   $('#r-next').onclick = () => step(1);
   $('#r-prev').onclick = () => step(-1);
-  // استعمال الأدوات يبقيها ظاهرة
-  for (const b of [$('.rbar'), $('.rfoot')]) for (const ev of ['pointerdown', 'focusin']) b.addEventListener(ev, () => clearTimeout(barTimer));
+  $('#r-hide').onclick = () => tools(false);
   $('#r-read').onclick = () => {
     const ps = currentPages();
     if (ps.every(isRead)) { unmarkRead(ps); skip = true; } else { complete(ps); skip = false; }

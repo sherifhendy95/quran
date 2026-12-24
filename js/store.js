@@ -4,7 +4,7 @@ import { dayKey, wirdFor, newKhatma } from './wird.js';
 const KEY = 'mushaf.v1';
 const defaults = () => ({
   v: 1,
-  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', big: 32, tafsir: 19, count: 'turn', turn: 'slide', look: 'gold', tab: 'tafsir', awake: true, reminder: '20:00' },
+  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', big: 32, tafsir: 19, count: 'turn', turn: 'slide', tools: true, look: 'gold', tab: 'tafsir', awake: true, reminder: '20:00' },
   pos: null,        // آخر صفحة عُرضت: { page }
   stop: null,       // آخر موضع وضعه القارئ: { kind: 'stop' | 'mark', p, a, passed }
   marks: [],        // آيات: [{ a, t }]
@@ -23,7 +23,7 @@ const listeners = new Set();
 function merge(raw) {
   const d = defaults();
   const out = { ...d, ...raw, settings: { ...d.settings, ...raw?.settings } };
-  delete out.settings.dwell; delete out.settings.dwellSet; // إعدادات إصدارات سابقة
+  delete out.settings.dwell; delete out.settings.dwellSet; delete out.settings.hint; // إعدادات إصدارات سابقة
   if (out.settings.turn === 'paper') out.settings.turn = 'slide';
   if (raw && raw.stop === undefined) { // موضع محفوظ من إصدار سابق
     if (raw.pos?.ayah != null) out.stop = { kind: 'stop', p: raw.pos.page, a: raw.pos.ayah };

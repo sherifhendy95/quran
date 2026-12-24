@@ -229,7 +229,7 @@ async function settings() {
       <label class="opt"><span>إبقاء الشاشة مضاءة أثناء القراءة</span><input type="checkbox" name="awake"${s.awake ? ' checked' : ''}></label></section>
     <section><h2>الورد والمتابعة</h2>
       <div class="opt"><span>متى تُحسب الصفحة مقروءة؟</span>${choice('count', [['turn', 'عند صفحها'], ['manual', 'يدويًا']])}</div>
-      <p class="muted">الصفحة التي تقف عليها لا تُحسب حتى تنتقل منها إلى التالية. ويمكنك دائمًا وضع علامة القراءة أو إزالتها من أسفل المصحف.</p>
+      <p class="muted">الصفحة التي تقف عليها لا تُحسب حتى تنتقل منها إلى التالية. ويمكنك دائمًا وضع علامة القراءة أو إزالتها من شريط الأدوات.</p>
       ${w ? `<div class="opt"><span>الخطة: ${S.khatma.plan.mode === 'days' ? `ختمة في ${daysN(S.khatma.plan.days)}` : `${pagesN(S.khatma.plan.pages)} كل يوم`}</span><button class="btn quiet" type="button" id="s-plan">عدّل الخطة</button></div>
       <div class="opt"><span>إلغاء الختمة الحالية</span><button class="btn quiet danger" type="button" id="s-reset">ألغِ الختمة</button></div>` : '<div class="opt"><span>لم تبدأ ختمة بعد</span><a class="btn quiet" href="#/">أنشئ وردًا</a></div>'}
       <div class="opt"><label for="s-time">تذكير يومي عبر تقويم جهازك</label><span class="pair"><input type="time" id="s-time" value="${s.reminder}"><button class="btn quiet" type="button" id="s-ics">أضف للتقويم</button></span></div></section>
@@ -310,7 +310,7 @@ function route() {
   for (const a of $$('[data-nav]')) { if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   document.body.dataset.view = key;
   view.hidden = key === 'm';
-  if (key === 'm') { R.enter(over); over = false; delete document.body.dataset.over; shown = key; return; }
+  if (key === 'm') { R.enter(); over = false; delete document.body.dataset.over; shown = key; return; }
   over = key === 'i' && (over || shown === 'm');
   document.body.toggleAttribute('data-over', over);
   R.leave(over);
@@ -351,7 +351,7 @@ async function start() {
   let p = S.pos?.page ?? 1; try { p = +sessionStorage.getItem('page') || p; } catch { /* غير متاح */ }
   R.setPage(p);
   R.setup({
-    ayah: (a) => { const was = T.isOpen(); if (a === null) T.close(); else T.open(a); return was; },
+    ayah: (a) => { if (a === null) T.close(); else T.open(a); },
     turn: () => { const a = T.currentAyah(); if (a !== null && !R.currentPages().includes(K.pageOf(a))) T.close(); },
     view: () => { set('view', S.settings.view === 'big' ? 'mushaf' : 'big'); R.refresh(); },
     index: tab => go(`#/i/${tab}`),
