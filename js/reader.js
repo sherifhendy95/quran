@@ -61,7 +61,7 @@ function textHTML(p) {
       if (startsAt.has(w)) html += headerHTML(startsAt.get(w));
       const lastOfSurah = e === Q.words.length || startsAt.has(e);
       if (p < 3 || raw < 9.5 || (lastOfSurah && raw < 11)) html += `<div class="ln"><div class="c">${seg.html}</div></div>`;
-      else html += `<div class="ln"><div class="j" style="--sx:${Math.min(1.13, PAGE_EM * .985 / wide).toFixed(4)}">${seg.html}</div></div>`;
+      else html += `<div class="ln"><div class="j" style="--w:${wide.toFixed(3)}">${seg.html}</div></div>`;
     }
   }
   return `<article class="pg${p < 3 && !big ? ' open' : ''}" data-p="${p}" aria-label="صفحة ${ar(p)}">${html}</article>`;
@@ -96,7 +96,7 @@ function slide(i) {
 function window_(i) {
   for (let k = Math.max(0, i - 1); k <= Math.min(count - 1, i + 1); k++) slide(k);
   for (const [k, el] of slides) {
-    if (Math.abs(k - i) > 2) { el.remove(); slides.delete(k); } else { el.classList.toggle('on', k === i); el.classList.toggle('up', k === i); el.classList.toggle('far', Math.abs(k - i) > 1); el.inert = k !== i; }
+    if (Math.abs(k - i) > 2) { el.remove(); slides.delete(k); } else { el.classList.toggle('on', k === i); el.classList.toggle('up', k === i); el.classList.toggle('far', Math.abs(k - i) > 1); el.inert = k !== i; if (k !== i) el.firstChild.scrollTop = 0; }
   }
   clearTimeout(prepTimer); prepTimer = setTimeout(prepare, 60);
 }
@@ -117,11 +117,11 @@ function layout() {
   finish();
   big = S.settings.view === 'big';
   const roomy = w >= 700 && h >= 600, probe = getComputedStyle($('#probe'));
-  // مع شريط الأدوات يحل رقم الصفحة فيه محل ذيلها
-  const bare = !S.settings.tools, head = roomy ? 50 : 40, foot = !bare ? 8 : roomy ? 52 : 42;
-  const free = h - parseFloat(probe.paddingTop) - (bare ? parseFloat(probe.paddingBottom) : 0) - head - foot - (roomy ? 10 : 2);
-  const byH = free / 15 / 1.66, mode = S.settings.pages;
-  const side2 = w < 900 ? 16 : Math.max(40, w * .034), side1 = w < 600 ? 15 : 52;
+  // الشريط المتخفي يظهر فوق ذيل الصفحة دون تغيير مقاسها، والثابت يحل محل الذيل
+  const bare = autoBar(), head = roomy ? 32 : 36, foot = bare ? 42 : 8;
+  const free = h - parseFloat(probe.paddingTop) - (bare ? parseFloat(probe.paddingBottom) : 0) - head - foot - (roomy ? 6 : 2);
+  const byH = free / 15 / 1.62, mode = S.settings.pages;
+  const side2 = w < 900 ? 16 : Math.max(30, w * .026), side1 = w < 600 ? 15 : 36;
   const twoW = (w / 2 - side2 * 2) / PAGE_EM;
   // الخط الكبير يحتاج شاشة عريضة ليتسع لصفحتين
   spread = big ? mode === 'two' && w >= BIG_TWO : mode === 'auto' ? w > h * 1.15 && Math.min(byH, twoW) >= 17 : mode === 'two';
@@ -130,7 +130,9 @@ function layout() {
   // الشاشة القصيرة: خط أوضح مع تمرير رأسي بدل تصغير الصفحة كلها
   if ((fs < 15.5 && byW > fs) || h < 420) { fs = Math.min(27, byW); lh = fs * 1.85; }
   else lh = Math.min(free / 15, fs * 2.15);
-  const css = { '--fs': `${(big ? S.settings.big : fs).toFixed(3)}px`, '--lh': `${lh.toFixed(3)}px`, '--side': `${side}px`, '--head': `${head}px`, '--foot': `${foot}px`, '--bw': `${Math.min(720, (spread ? w / 2 : w) - side * 2)}px` };
+  // ما زاد من عرض الشاشة يوزَّع بين الكلمات بدل أن يبقى هامشًا
+  const pem = Math.max(PAGE_EM, Math.min(17.4, ((spread ? w / 2 : w) - side * 2) / fs));
+  const css = { '--pem': pem.toFixed(3), '--fs': `${(big ? S.settings.big : fs).toFixed(3)}px`, '--lh': `${lh.toFixed(3)}px`, '--side': `${side}px`, '--head': `${head}px`, '--foot': `${foot}px`, '--bw': `${Math.min(720, (spread ? w / 2 : w) - side * 2)}px` };
   for (const k in css) root.style.setProperty(k, css[k]);
   root.classList.toggle('big', big); root.classList.toggle('two', spread);
   const key = `${spread}|${big}`;
@@ -206,10 +208,10 @@ function clear() {
   for (const [k, el] of slides) { el.classList.remove('under', 'moving'); el.classList.toggle('up', k === cur); }
 }
 function glide(goal, v = null) {
-  const f = flip, from = f.p, full = spread ? 460 : 340, STEPS = 16;
-  const ms = Math.round(Math.max(130, full * Math.abs(goal - from) / (1 + Math.min(2.5, Math.abs(v ?? 0)) * .5)));
+  const f = flip, from = f.p, full = spread ? 900 : 560, STEPS = 24;
+  const ms = Math.round(Math.max(240, full * Math.abs(goal - from) / (1 + Math.min(2, Math.abs(v ?? 0)) * .2)));
   // النقر يبدأ بهدوء وينتهي بهدوء، والإفلات يكمل سرعة الإصبع
-  const easing = v === null ? 'cubic-bezier(.4,.08,.2,1)' : 'cubic-bezier(.2,.65,.3,1)';
+  const easing = v === null ? 'cubic-bezier(.42,.05,.3,1)' : 'cubic-bezier(.25,.5,.35,1)';
   f.goal = goal;
   f.runs = f.parts.map(([el, at]) => el.animate(Array.from({ length: STEPS + 1 }, (_, i) => at(from + (goal - from) * i / STEPS)), { duration: ms, easing, fill: 'forwards' }));
   f.timer = setTimeout(finish, ms + 12);
@@ -268,12 +270,15 @@ box.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 /* ---------- الأدوات ---------- */
-// الشريط ثابت، لا يظهر ولا يختفي إلا بضغطة من القارئ، ويُحفظ اختياره
-function tools(on) {
-  set('tools', on); applyTools(); layout();
-  $(on ? '#r-hide' : '.slide.on .leaf:last-child .ltools')?.focus({ preventScroll: true });
+// الشريط يختفي بعد ثلاث ثوانٍ بلا استعمال، ويظهر بالضغط على النقاط أو على هامش الصفحة. ومن الإعدادات يُجعل ثابتًا
+const bar = $('#r-tools'), autoBar = () => S.settings.bar !== 'fixed';
+let idle, hover = false;
+const shown = () => root.classList.contains('show');
+function rest() {
+  clearTimeout(idle);
+  if (autoBar() && shown()) idle = setTimeout(() => { if (dragging || hover || bar.querySelector(':focus-visible')) rest(); else showBar(false); }, 3000);
 }
-function applyTools() { root.classList.toggle('bare', !S.settings.tools); $('#r-tools').hidden = !S.settings.tools; }
+function showBar(on) { root.classList.toggle('show', on); bar.inert = autoBar() && !on; rest(); }
 export function chrome() {
   if (!active) return;
   const ps = currentPages();
@@ -416,9 +421,9 @@ async function wake(on) {
 }
 document.addEventListener('visibilitychange', () => { if (active) { wake(!document.hidden); chrome(); } });
 
-export function enter() {
+export function enter(quiet = false) {
   root.hidden = false; active = true; last = performance.now();
-  applyTools();
+  root.classList.toggle('bare', autoBar()); showBar(!quiet);
   layout(); repaint(); resetTimer(); showPulse(); wake(true); K.loadTafsir().catch(() => {});
 }
 export function repaint() { chrome(); paintStop(); ribbons(); }
@@ -426,7 +431,7 @@ export function leave(browsing = false) {
   finish();
   // لا صفحة بعد الأخيرة تُصفح إليها، فتُحسب عند الخروج منها
   if (!browsing && active && count && cur === count - 1) turned(cur);
-  active = false; root.hidden = true; wake(false);
+  active = false; root.hidden = true; clearTimeout(idle); wake(false);
 }
 export function setPage(p) { page = p; }
 export function refresh() { laid = ''; layout(); }
@@ -440,8 +445,8 @@ export function setup(handlers) {
     if (m) markPage(+m.dataset.mark);
     else if (x) handlers.index(x.dataset.index);
     else if (a) onAyah(+a.dataset.a);
-    else if (e.target.closest('.ltools')) tools(true);
-    else onAyah(null);
+    else if (e.target.closest('.ltools')) showBar(true);
+    else if (!onAyah(null) && autoBar()) showBar(!shown());
   });
   box.addEventListener('keydown', (e) => {
     const a = e.target.closest('.a');
@@ -454,7 +459,11 @@ export function setup(handlers) {
   });
   $('#r-next').onclick = () => step(1);
   $('#r-prev').onclick = () => step(-1);
-  $('#r-hide').onclick = () => tools(false);
+  $('#r-hide').onclick = () => showBar(false);
+  // كل استعمال للشريط يبدأ العد من جديد
+  for (const ev of ['pointerdown', 'click', 'input', 'change', 'keydown', 'focusin']) bar.addEventListener(ev, rest);
+  bar.addEventListener('pointerenter', (e) => { hover = e.pointerType === 'mouse'; });
+  bar.addEventListener('pointerleave', () => { hover = false; rest(); });
   $('#r-read').onclick = () => {
     const ps = currentPages();
     if (ps.every(isRead)) { unmarkRead(ps); skip = true; } else { complete(ps); skip = false; }

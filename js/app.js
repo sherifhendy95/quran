@@ -220,6 +220,7 @@ async function settings() {
       <div class="opt"><span>المظهر</span>${choice('theme', [['light', 'نهاري'], ['dark', 'ليلي'], ['auto', 'حسب الجهاز']])}</div>
       <div class="opt"><span>الألوان</span>${choice('look', [['gold', 'ذهبي'], ['white', 'أبيض'], ['sage', 'أخضر']])}</div>
       <div class="opt"><span>تقليب الصفحات</span>${choice('turn', [['slide', 'متحرك'], ['none', 'بلا حركة']])}</div>
+      <div class="opt"><span>شريط الأدوات</span>${choice('bar', [['auto', 'يختفي بعد ٣ ثوانٍ'], ['fixed', 'ثابت']])}</div>
       <div class="opt"><span>عرض الصفحة</span>${choice('view', [['mushaf', 'كالمصحف'], ['big', 'خط كبير']])}</div>
       <div class="opt"><span>عدد الصفحات المعروضة</span>${choice('pages', [['one', 'صفحة'], ['two', 'صفحتان'], ['auto', 'حسب الشاشة']])}</div>
       <label class="opt"><span>حجم الخط الكبير</span><input type="range" name="big" min="24" max="52" step="2" value="${s.big}"></label>
@@ -327,7 +328,7 @@ function route() {
   for (const a of $$('[data-nav]')) { if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   document.body.dataset.view = key;
   view.hidden = key === 'm';
-  if (key === 'm') { R.enter(); over = false; delete document.body.dataset.over; shown = key; return; }
+  if (key === 'm') { R.enter(over); over = false; delete document.body.dataset.over; shown = key; return; }
   over = key === 'i' && (over || shown === 'm');
   document.body.toggleAttribute('data-over', over);
   R.leave(over);
@@ -368,7 +369,7 @@ async function start() {
   let p = S.pos?.page ?? 1; try { p = +sessionStorage.getItem('page') || p; } catch { /* غير متاح */ }
   R.setPage(p);
   R.setup({
-    ayah: (a) => { if (a === null) T.close(); else T.open(a); },
+    ayah: (a) => { const open = T.isOpen(); if (a === null) T.close(); else T.open(a); return open; },
     turn: () => { const a = T.currentAyah(); if (a !== null && !R.currentPages().includes(K.pageOf(a))) T.close(); },
     view: () => { set('view', S.settings.view === 'big' ? 'mushaf' : 'big'); R.refresh(); },
     index: tab => go(`#/i/${tab}`),
