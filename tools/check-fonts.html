@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>فحص خطوط الصفحات</title>
+<!-- يقارن خطوط الصفحات عند مؤسسة القرآن ببصماتها في data/pages.json -->
+<pre id="o">…</pre>
+<script type="module">
+const { sha } = await (await fetch('../data/pages.json', { cache: 'no-store' })).json(), bad = [], slow = [];
+let n = 0, i = 0; const o = document.getElementById('o');
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+const one = async (p) => {
+  for (let k = 0; k < 3; k++) try {
+    const t = performance.now(), r = await fetch(`https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p${p}.woff2`);
+    if (!r.ok) throw new Error(r.status);
+    const b = await r.arrayBuffer(), h = hex(await crypto.subtle.digest('SHA-256', b));
+    if (performance.now() - t > 1500) slow.push(p);
+    if (h !== sha[p - 1]) bad.push(`${p}:${h}:${b.byteLength}`);
+    return;
+  } catch (e) { if (k === 2) bad.push(`${p}:${e.message}`); }
+};
+await Promise.all(Array.from({ length: 8 }, async () => { while (i < 604) { await one(++i); o.textContent = `${++n}/604`; } }));
+o.textContent = `DONE ${n} bad=${bad.length} ${bad.join(' ')} slow=${slow.length} ${slow.slice(0, 40).join(',')}`;
+</script>
