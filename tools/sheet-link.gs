@@ -6,7 +6,7 @@
  * الصلاحية المطلوبة هي هذا الملف وحده.
  * @OnlyCurrentDoc
  */
-var SUMMARY = 'وردي', LINK = 'الربط', DATA = 'بيانات';
+var SUMMARY = 'وردي', LINK = 'الربط', DATA = 'بيانات', APP = 'https://sherifhendy95.github.io/quran/';
 
 function setup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), props = PropertiesService.getScriptProperties();
@@ -16,9 +16,10 @@ function setup() {
   if (!main.getLastRow()) main.getRange(1, 1).setValue('لم يصل تقدّم بعد. اربط التطبيق أولًا.');
   sheet_(ss, DATA).hideSheet();
   var link = sheet_(ss, LINK); link.setRightToLeft(true);
-  link.getRange(1, 1, 4, 1).setValues([['رابط النشر من Apps Script (الصقه هنا في B1)'], ['المفتاح'], ['رابط الربط: انسخه والصقه في إعدادات التطبيق على كل جهاز'], ['لا تشارك هذا التبويب: من معه الرابط يقرأ تقدّمك ويعدّله']]);
+  link.getRange(1, 1, 5, 1).setValues([['رابط النشر من Apps Script (الصقه هنا في B1)'], ['المفتاح'], ['افتح هذا الملف على الجهاز الذي تريد ربطه واضغط'], ['أو انسخ هذا الرابط والصقه في إعدادات التطبيق (لتطبيق الشاشة الرئيسية على iPhone وiPad)'], ['لا تشارك هذا الملف: من معه الرابط يقرأ تقدّمك ويعدّله']]);
   link.getRange(2, 2).setNumberFormat('@').setValue(props.getProperty('key'));
-  link.getRange(3, 2).setFormula('=IF(B1="","",TRIM(B1)&"?k="&B2)');
+  link.getRange(3, 2).setFormula('=IF(B1="","",HYPERLINK("' + APP + '#/link/"&ENCODEURL(B4),"اربط هذا الجهاز"))').setFontSize(16).setFontWeight('bold');
+  link.getRange(4, 2).setFormula('=IF(B1="","",TRIM(B1)&"?k="&B2)');
   link.setColumnWidth(1, 380); link.setColumnWidth(2, 620);
 }
 

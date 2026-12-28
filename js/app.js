@@ -274,12 +274,25 @@ function linkSection() {
   const form = $('#l-form'), now = $('#l-now'), off = $('#l-off');
   if (form) form.onsubmit = async (e) => {
     e.preventDefault(); const b = $('button', form); b.disabled = true; b.textContent = 'يُربط…';
-    const err = await L.connect($('#l-url').value);
-    toast(err ? { format: 'هذا ليس رابط الربط. انسخه كاملًا من تبويب «الربط».', key: 'المفتاح في الرابط غير صحيح.', offline: 'لا يوجد اتصال بالإنترنت.' }[err] ?? 'تعذّر الوصول إلى الملف. تأكد من نشر السكربت.' : 'تم الربط، تقدّمك يُحفظ في ملفك الآن');
+    const err = await connect($('#l-url').value);
     if (!err) linkSection(); else if (b.isConnected) { b.disabled = false; b.textContent = 'اربط'; }
   };
   if (now) now.onclick = () => L.sync();
   if (off) off.onclick = () => { L.disconnect(); toast('فُصل هذا الجهاز، وبياناته باقية عليه'); };
+}
+async function connect(url) {
+  const err = await L.connect(url);
+  toast(err ? { format: 'هذا ليس رابط الربط. انسخه كاملًا من تبويب «الربط».', key: 'المفتاح في الرابط غير صحيح.', offline: 'لا يوجد اتصال بالإنترنت.' }[err] ?? 'تعذّر الوصول إلى الملف. تأكد من نشر السكربت.' : 'تم الربط، تقدّمك يُحفظ في ملفك الآن');
+  return err;
+}
+// زر «اربط هذا الجهاز» في الملف يفتح #/link/…، ولا يُربط شيء قبل تأكيد القارئ
+function offerLink(url) {
+  if (!L.validLink(url)) { toast('رابط الربط غير مكتمل. افتحه من تبويب «الربط» في ملفك.'); return; }
+  if (L.isLinkedTo(url)) { toast('هذا الجهاز مربوط بهذا الملف بالفعل'); L.sync(); return; }
+  dialog(`<h2>${L.linked() ? 'تغيير الملف المربوط؟' : 'ربط هذا الجهاز؟'}</h2><p>سيُحفظ تقدّمك في ملف Google Sheet الذي جاء منه هذا الرابط، ويُدمج مع تقدّم أجهزتك الأخرى. تابع فقط إن كان الملف ملفك.</p>
+    <div class="acts"><button class="btn" type="button" id="l-yes">اربط هذا الجهاز</button><button class="btn quiet" type="button" data-close>إلغاء</button></div>`, (d) => {
+    $('#l-yes', d).onclick = async (e) => { e.target.disabled = true; e.target.textContent = 'يُربط…'; await connect(url); d.close(); linkSection(); };
+  });
 }
 async function offlineReady() {
   try { return Boolean(navigator.serviceWorker?.controller && await caches.match('data/tafsir.json') && await caches.match('data/quran.json') && await caches.match('data/words.json')); } catch { return false; }
@@ -305,6 +318,10 @@ function route() {
     const j = K.search(decodeURIComponent(arg)).jump;
     history.replaceState(null, '', '#/m'); if (j?.ayah !== undefined) { route(); R.goAyah(j.ayah); return; }
     route(); return;
+  }
+  if (name === 'link') {
+    let url = ''; try { url = decodeURIComponent(location.hash.slice(7)); } catch { /* رابط تالف */ }
+    history.replaceState(null, '', '#/s'); route(); offerLink(url); return; // لا يبقى المفتاح في العنوان
   }
   const key = ['m', 'i', 's'].includes(name) ? name : 'home';
   for (const a of $$('[data-nav]')) { if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }

@@ -69,6 +69,8 @@ export function sync() {
 // التغييرات المتتابعة تُرسل معًا، دون أن يؤجل كل تغيير ما قبله
 function schedule(ms = 3000) { timer ||= setTimeout(sync, ms); }
 
+export const isLinkedTo = (text) => { const p = parseLink(text); return Boolean(p && link && p.url === link.url && p.key === link.key); };
+export const validLink = text => Boolean(parseLink(text));
 export async function connect(text) {
   const parsed = parseLink(text);
   if (!parsed) return 'format';
