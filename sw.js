@@ -1,5 +1,5 @@
 // يحفظ التطبيق كاملًا على الجهاز. VERSION يكتبه tools/release.mjs من محتوى الملفات
-const VERSION = 'e8a87b52c4';
+const VERSION = '4bb334f686';
 const CACHE = `mushaf-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',

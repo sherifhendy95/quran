@@ -1,6 +1,6 @@
 import * as K from './quran.js';
 import { S, onChange, startKhatma, changePlan, planChanged, preview, reached, setReached, closeKhatma, cancelKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
-import { addDays, datesPlan, streak, outline, TOTAL } from './wird.js';
+import { addDays, datesPlan, streak, outline, petals, TOTAL } from './wird.js';
 import { goalAyah, pendingStop } from './summary.js';
 import * as L from './link.js';
 import * as R from './reader.js';
@@ -51,14 +51,12 @@ function home() {
   bindPlan(view, (plan, start) => { startKhatma(plan, start); toast('بدأت الختمة، بالتوفيق'); home(); });
   const edit = $('#h-plan'); if (edit) edit.onclick = editPlan;
   const again = $('#h-again'); if (again) again.onclick = () => { closeKhatma(); home(); };
-  for (const g of $$('.shamsa [data-juz]', view)) {
-    const [from, to] = juzPages(+g.dataset.juz);
-    const open = () => { let p = from; while (p < to && S.khatma.read[p] !== undefined) p++; openPage(p === to ? from : p); };
-    g.onclick = open; g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  for (const g of $$('.shamsa [data-day]', view)) {
+    const show = () => { $('#h-day').textContent = g.getAttribute('aria-label'); for (const x of $$('.shamsa .sel', view)) x.classList.remove('sel'); g.classList.add('sel'); };
+    g.onclick = show; g.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } };
   }
 }
 const placeText = a => `الآية ${ar(K.numberOf(a))}، الحزب ${ar(K.hizbOfAyah(a))}، صفحة ${ar(K.pageOf(a))}`;
-const juzPages = j => [K.juzStartPage(j), j === 30 ? TOTAL + 1 : K.juzStartPage(j + 1)];
 
 function marksHTML() {
   const all = [...S.pageMarks.map(m => ({ a: K.ayahOnPage(m.p), t: m.t })), ...S.marks].sort((x, y) => y.t - x.t);
@@ -93,25 +91,37 @@ function wirdHTML(w) {
   </section>`;
 }
 
-// الختمة كشمسة المصحف: ثلاثون بتلة للأجزاء، تمتلئ كل بتلة من المركز بقدر ما قُرئ من جزئها
+// الختمة كشمسة المصحف: بتلة لكل يوم من الخطة، تمتلئ من المركز بقدر ما قُرئ من ورده
 function khatmaHTML(w) {
-  const C = 180, R0 = 74, R1 = 150, now = w.next ? K.juzOfPage(w.next) : 0;
+  const { days, now } = petals(S.khatma, today()), N = days.length, step = 360 / N, byDays = S.khatma.plan.mode === 'days';
+  const C = 180, R0 = 74, R1 = 150, o = Math.min(step * .417, 30), q = o * .92, b = o * .72, c = Math.min(o * .6, 9), h = Math.min(step / 2, 45);
   const at = (r, deg) => { const t = (deg - 90) * Math.PI / 180; return `${(C + r * Math.cos(t)).toFixed(1)} ${(C + r * Math.sin(t)).toFixed(1)}`; };
-  let clips = '';
-  const petals = Array.from({ length: 30 }, (_, i) => {
-    const j = i + 1, d = i * 12, [from, to] = juzPages(j), size = to - from;
-    let n = 0; for (let p = from; p < to; p++) if (S.khatma.read[p] !== undefined) n++;
-    const shape = `M${at(R0, d - 3.6)}L${at(R1 - 20, d - 5)}Q${at(R1 - 7, d - 4.6)} ${at(R1, d)}Q${at(R1 - 7, d + 4.6)} ${at(R1 - 20, d + 5)}L${at(R0, d + 3.6)}Q${at(R0 - 5, d)} ${at(R0, d - 3.6)}z`;
-    if (n && n < size) clips += `<clipPath id="kp${j}"><circle cx="${C}" cy="${C}" r="${(R0 - 3 + (R1 - R0 + 3) * n / size).toFixed(1)}"/></clipPath>`;
-    return `<g data-juz="${j}" tabindex="0" role="button" class="${j === now ? 'now' : ''}" aria-label="الجزء ${ar(j)}، قرأت ${ar(n)} من ${pagesN(size)}">
-      <path class="hit" d="M${at(R0 - 6, d - 6)}L${at(176, d - 6)}L${at(176, d + 6)}L${at(R0 - 6, d + 6)}z"/><path class="petal" d="${shape}"/>
-      ${n ? `<path class="full" d="${shape}"${n < size ? ` clip-path="url(#kp${j})"` : ''}/>` : ''}<text x="${at(166, d).split(' ')[0]}" y="${(+at(166, d).split(' ')[1] + 3.8).toFixed(1)}">${ar(j)}</text></g>`;
+  // الأرقام كلها حتى ٣١ يومًا، ثم على مسافات حتى لا تتزاحم
+  const every = N <= 31 ? 1 : N <= 60 ? 5 : N <= 120 ? 10 : N <= 300 ? 25 : 50;
+  const label = i => i === 1 || i === now || (i % every === 0 && (every === 1 || (N - i + 1) * step >= 7)) && !(every > 1 && now && i !== now && Math.abs(i - now) * step < 7);
+  let clip = '';
+  const shapes = days.map(({ size, done }, k) => {
+    const i = k + 1, d = k * step;
+    // المدد القصيرة بتلاتها عريضة منحنية، والطويلة رفيعة
+    const shape = N < 20 ? `M${at(R0, d - c)}C${at(R0 + 26, d - o * 1.3)} ${at(R1 - 16, d - o * 1.22)} ${at(R1, d)}C${at(R1 - 16, d + o * 1.22)} ${at(R0 + 26, d + o * 1.3)} ${at(R0, d + c)}Q${at(R0 - 4, d)} ${at(R0, d - c)}z` : `M${at(R0, d - b)}L${at(R1 - 20, d - o)}Q${at(R1 - 7, d - q)} ${at(R1, d)}Q${at(R1 - 7, d + q)} ${at(R1 - 20, d + o)}L${at(R0, d + b)}Q${at(R0 - 5, d)} ${at(R0, d - b)}z`;
+    const some = done > 0 && done < size, [x, y] = at(166, d).split(' ');
+    if (some) clip = `<clipPath id="kp"><circle cx="${C}" cy="${C}" r="${(R0 - 3 + (R1 - R0 + 3) * done / size).toFixed(1)}"/></clipPath>`;
+    return `<g data-day="${i}"${N <= 31 ? ' tabindex="0"' : ''} role="button" class="${i === now ? 'now' : ''}" aria-label="${dayText(i, days[k], byDays)}">
+      <path class="hit" d="M${at(R0 - 6, d - h)}L${at(176, d - h)}L${at(176, d + h)}L${at(R0 - 6, d + h)}z"/><path class="petal" d="${shape}"/>
+      ${done ? `<path class="full" d="${shape}"${some ? ' clip-path="url(#kp)"' : ''}/>` : ''}${label(i) ? `<text x="${x}" y="${(+y + 3.8).toFixed(1)}">${ar(i)}</text>` : ''}</g>`;
   }).join('');
-  const pct = w.readCount / TOTAL * 100;
+  const pct = w.readCount / TOTAL * 100, share = `${w.readCount ? ar(pct < 1 ? 1 : Math.floor(pct)) : ar(0)}٪`;
+  const ofDays = N === 1 ? 'من يوم واحد' : N === 2 ? 'من يومين' : `من ${daysN(N)}`;
+  const [big, small] = !w.khatmaDone && byDays && now ? [ar(now), ofDays] : [share, `${ar(w.readCount)} من ${ar(TOTAL)}`];
   return `<section class="khatma"><h2>الختمة</h2>
-    <p>${w.khatmaDone ? 'كل بتلة جزء من القرآن، وقد امتلأت كلها.' : `على هذا المعدل تختم يوم ${dateText(w.finish)}. كل بتلة جزء، تمتلئ كلما قرأت منه.`}</p>
-    <svg class="shamsa" viewBox="0 0 360 360" role="group" aria-label="الختمة: قرأت ${pagesN(w.readCount)} من ${ar(TOTAL)}"><defs>${clips}</defs>${petals}
-      <circle class="hub" cx="${C}" cy="${C}" r="60"/><text class="pct" x="${C}" y="${C + 6}">${w.readCount ? ar(pct < 1 ? 1 : Math.floor(pct)) : ar(0)}٪</text><text class="of" x="${C}" y="${C + 28}">${ar(w.readCount)} من ${ar(TOTAL)}</text></svg></section>`;
+    <p>${w.khatmaDone ? 'امتلأت بتلات ختمتك كلها.' : `قرأت ${pagesN(w.readCount)} من ${ar(TOTAL)} (${share})، وعلى هذا المعدل تختم يوم ${dateText(w.finish)}.`}</p>
+    <svg class="shamsa${N > 120 ? ' many' : ''}" viewBox="0 0 360 360" role="group" aria-label="بتلات الختمة، بتلة لكل ${byDays ? 'يوم' : 'ورد'}"><defs>${clip}</defs>${shapes}
+      <circle class="hub" cx="${C}" cy="${C}" r="60"/>${!w.khatmaDone && byDays && now ? `<text class="of" x="${C}" y="${C - 26}">اليوم</text>` : ''}<text class="pct" x="${C}" y="${C + 11}">${big}</text><text class="of" x="${C}" y="${C + 33}">${small}</text></svg>
+    <p class="day" id="h-day" aria-live="polite">${byDays ? 'كل بتلة يوم من خطتك' : 'كل بتلة ورد يوم'}، تمتلئ كلما قرأت. اضغط أي بتلة لترى وردها.</p></section>`;
+}
+function dayText(i, { size, done }, byDays) {
+  const name = byDays ? `اليوم ${ar(i)}، ${dateText(addDays(S.khatma.start, i - 1))}` : `الورد ${ar(i)}`;
+  return `${name}: ${size ? pagesN(size) : 'لا صفحات'}${!size ? '' : done === size ? '، اكتمل' : done ? `، قرأت منها ${ar(done)}` : ''}`;
 }
 
 function daysHTML() {

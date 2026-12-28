@@ -118,13 +118,14 @@ function layout() {
   big = S.settings.view === 'big';
   const roomy = w >= 700 && h >= 600, probe = getComputedStyle($('#probe'));
   // الشريط المتخفي يظهر فوق ذيل الصفحة دون تغيير مقاسها، والثابت يحل محل الذيل
-  const bare = autoBar(), head = roomy ? 32 : 36, foot = bare ? 42 : 8;
-  const free = h - parseFloat(probe.paddingTop) - (bare ? parseFloat(probe.paddingBottom) : 0) - head - foot - (roomy ? 6 : 2);
-  const byH = free / 15 / 1.62, mode = S.settings.pages;
-  const side2 = w < 900 ? 16 : Math.max(30, w * .026), side1 = w < 600 ? 15 : 36;
-  const twoW = (w / 2 - side2 * 2) / PAGE_EM;
+  const bare = autoBar(), mode = S.settings.pages, side2 = w < 900 ? 16 : Math.max(30, w * .026), side1 = w < 600 ? 15 : 36;
+  const twoW = (w / 2 - side2 * 2) / PAGE_EM, inset = bare ? parseFloat(probe.paddingBottom) : 0;
+  const room = (head, foot, spare) => h - parseFloat(probe.paddingTop) - head - foot - spare;
+  let head = roomy ? 32 : 36, foot = (bare ? 42 : 8) + inset, free = room(head, foot, roomy ? 6 : 2), byH = free / 15 / 1.62;
   // الخط الكبير يحتاج شاشة عريضة ليتسع لصفحتين
   spread = big ? mode === 'two' && w >= BIG_TWO : mode === 'auto' ? w > h * 1.15 && Math.min(byH, twoW) >= 17 : mode === 'two';
+  // الشاشة العريضة: الارتفاع هو ما يحد الخط، فالرأس والذيل أضيق ما يمكن. ورقما الصفحتين على جانبي شريط الهوم فلا يحتاجان الارتفاع فوقه
+  if (spread && roomy && w > h) { head = 24; foot = bare ? 36 : 4; free = room(head, foot, 2); byH = free / 15 / 1.62; }
   const side = spread ? side2 : side1, byW = spread ? twoW : (w - side * 2) / PAGE_EM;
   let fs = Math.min(byH, byW), lh;
   // الشاشة القصيرة: خط أوضح مع تمرير رأسي بدل تصغير الصفحة كلها
@@ -134,7 +135,7 @@ function layout() {
   const pem = Math.max(PAGE_EM, Math.min(17.4, ((spread ? w / 2 : w) - side * 2) / fs));
   const vars = { '--pem': pem.toFixed(3), '--fs': `${(big ? S.settings.big : fs).toFixed(3)}px`, '--lh': `${lh.toFixed(3)}px`, '--side': `${side}px`, '--head': `${head}px`, '--foot': `${foot}px`, '--bw': `${Math.min(720, (spread ? w / 2 : w) - side * 2)}px` };
   for (const k in vars) root.style.setProperty(k, vars[k]);
-  root.classList.toggle('big', big); root.classList.toggle('two', spread);
+  root.classList.toggle('slim', head === 24); root.classList.toggle('big', big); root.classList.toggle('two', spread);
   const key = `${spread}|${big}`;
   if (laid !== key) { laid = key; box.replaceChildren(); slides = new Map(); folds = new Map(); }
   count = spread ? TOTAL_PAGES / 2 : TOTAL_PAGES;

@@ -24,7 +24,7 @@
   --turq: #6cc3be; --saffron: #e0a94a; --line: #24444a; --sel: #3b4326; --read: #4fa9a5; --sheet: #2a4a4f;
 }
 /* شريط معتم ثابت بعرض الشاشة: يخفي ضباب النظام أعلى التطبيق على iOS وiPadOS 26 */
-:root { --edge: 0px; --top: calc(env(safe-area-inset-top) + var(--edge)); } [data-ios] { --edge: 12px; } [data-ios=pad-app] { --edge: 34px; } [data-ios=pad-app] [data-view=m] { --edge: 24px; --top: calc(env(safe-area-inset-top) + 24px); }
+:root { --edge: 0px; --top: calc(env(safe-area-inset-top) + var(--edge)); } [data-ios] { --edge: 12px; } [data-ios=pad-app] { --edge: 34px; } [data-ios=pad-app] [data-view=m] { --edge: 24px; --top: calc(env(safe-area-inset-top) + var(--edge)); } @media (orientation: landscape) { [data-ios=pad-app] [data-view=m] { --edge: 12px; } }
 .edge { display: none; position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: var(--top); background-color: var(--bg); } [data-ios] .edge { display: block; } [data-view=m] .edge { background-color: var(--paper); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -68,10 +68,10 @@ main:focus, .sbody:focus, .slides:focus { outline: none; }
 .next-wird { display: grid; justify-items: start; justify-content: start; text-align: start; width: 100%; padding: 10px 20px 12px; line-height: 1.6; } .next-wird b { font-weight: 600; } .next-wird span { font-weight: 400; font-size: 14.500px; opacity: .9; }
 .last { justify-self: start; min-height: 40px; margin-top: -22px; color: var(--turq); font-size: 14.500px; text-align: start; }
 .shamsa { display: block; width: 100%; max-width: 400px; height: auto; margin: 0 auto; stroke: none; }
-.shamsa [data-juz] { cursor: pointer; outline: none; } .shamsa .hit { fill: transparent; } .shamsa .petal { fill: color-mix(in srgb, var(--turq) 15%, var(--bg)); } .shamsa .full { fill: var(--read); }
-.shamsa text { font-size: 10.500px; text-anchor: middle; fill: var(--soft); } .shamsa .now .petal { stroke: var(--saffron); stroke-width: 1.800; } .shamsa .now text { fill: var(--saffron); font-weight: 700; font-size: 12px; }
-@media (hover: hover) { .shamsa [data-juz]:hover .petal { fill: color-mix(in srgb, var(--turq) 32%, var(--bg)); } } .shamsa [data-juz]:focus-visible .petal { stroke: var(--ink); stroke-width: 2; }
-.shamsa .hub { fill: none; stroke: var(--saffron); stroke-width: 1; } .shamsa .pct { font-size: 38px; font-weight: 600; fill: var(--ink); } .shamsa .of { font-size: 13px; }
+.shamsa [data-day] { cursor: pointer; outline: none; } .shamsa .hit { fill: transparent; } .shamsa .petal { fill: color-mix(in srgb, var(--turq) 15%, var(--bg)); } .shamsa .full { fill: var(--read); }
+.shamsa text { font-size: 10.500px; text-anchor: middle; fill: var(--soft); } .shamsa .sel .petal { stroke: var(--ink); stroke-width: 1.500; } .shamsa .now .petal { stroke: var(--saffron); stroke-width: 1.800; } .shamsa .now text { fill: var(--saffron); font-weight: 700; font-size: 12px; }
+@media (hover: hover) { .shamsa [data-day]:hover .petal { fill: color-mix(in srgb, var(--turq) 32%, var(--bg)); } } .shamsa [data-day]:focus-visible .petal { stroke: var(--ink); stroke-width: 2; }
+.shamsa .hub { fill: none; stroke: var(--saffron); stroke-width: 1; } .shamsa .pct { font-size: 38px; font-weight: 600; fill: var(--ink); } .shamsa .of { font-size: 13px; } .shamsa.many .now .petal { stroke-width: 1; } .khatma .day { text-align: center; font-size: 14px; min-height: 3.4em; margin: 8px 0 0; }
 .days ol { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; }
 .days li { aspect-ratio: 1; display: grid; place-items: center; font-size: clamp(10px, 2.800vw, 13.500px); color: var(--soft); border-radius: 50%; border: 1.500px solid transparent; line-height: 1; }
 .days .some { border-color: var(--read); color: var(--ink); } .days .full { background: var(--read); color: var(--paper); } .days .now { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.500px var(--saffron); }
@@ -153,8 +153,9 @@ input[type=range] { accent-color: var(--turq); width: 100%; height: 32px; }
 .ribbon { flex: none; align-self: start; width: 36px; height: 44px; display: grid; justify-items: center; } .ribbon svg { width: 17px; height: 29px; stroke-width: 1.300; fill: color-mix(in srgb, var(--saffron) 10%, transparent); transform: translateY(-6px); transition: transform .2s ease-out; } .ribbon[aria-pressed=true] svg { fill: var(--saffron); transform: none; }
 .leaf.r .ribbon { margin-inline-start: -8px; } .leaf.l .ribbon { margin-inline-end: -8px; }
 .reader:not(.bare) .leaf > footer { display: none; }
-.leaf > footer { align-self: end; width: 100%; height: calc(var(--foot) + env(safe-area-inset-bottom)); padding: 0 var(--side) env(safe-area-inset-bottom); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; color: var(--saffron); font-size: 13px; }
+.leaf > footer { align-self: end; width: 100%; height: var(--foot); padding: 0 var(--side) env(safe-area-inset-bottom); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; color: var(--saffron); font-size: 13px; }
 .lno { position: relative; width: 48px; height: 42px; display: grid; place-items: center; } .lno svg { position: absolute; width: 40px; height: 40px; stroke-width: 1.100; } .lno b { font-weight: 500; font-size: 13px; color: var(--ink); }
+.slim .leaf > footer { padding-bottom: 3px; } .slim .lno, .slim .ltools { height: 33px; } .slim .lno svg { width: 33px; height: 33px; } .slim .lno b { font-size: 12px; } .slim .leaf > header { font-size: 13.500px; } .slim .ribbon svg { transform: translateY(-9px); } .slim .ribbon[aria-pressed=true] svg { transform: translateY(-3px); }
 .ltools { justify-self: end; width: 44px; height: 40px; display: grid; place-items: center; margin-inline-end: -10px; color: var(--soft); } .ltools svg { width: 22px; height: 22px; stroke-width: 2.600; } .two .leaf.r .ltools { visibility: hidden; }
 
 .turn { position: absolute; top: 50%; width: 30px; height: 84px; margin-top: -42px; display: none; place-items: center; color: var(--soft); z-index: 2; border-radius: 6px; opacity: .55; } .turning .turn { visibility: hidden; } .turn:hover { opacity: 1; color: var(--turq); background: color-mix(in srgb, var(--turq) 8%, transparent); } .next { left: 18px; } .prev { right: 18px; } @media (hover: hover) and (min-width: 900px) { .turn { display: grid; } }

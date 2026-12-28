@@ -44,6 +44,18 @@ export function wirdFor(khatma, today) {
   return { pages, done, todo, next: todo[0] ?? null, early, target, daysLeft, open: open.length, readCount, remaining, finish, complete: pages.length > 0 && !todo.length, khatmaDone: remaining === 0 };
 }
 
+// بتلات الختمة: بتلة لكل يوم في الخطة، تتقاسم الصفحات التي لم تُقرأ قبل بدايتها، وتمتلئ بالترتيب بعدد ما قُرئ منذ البداية
+export function petals(khatma, today) {
+  const { plan, read, start } = khatma;
+  let total = 0, got = 0;
+  for (let p = 1; p <= TOTAL; p++) if (read[p] === undefined) total++; else if (read[p] >= start) { total++; got++; }
+  const byDays = plan.mode === 'days', n = byDays ? plan.days : Math.max(1, Math.ceil(total / plan.pages));
+  const edge = i => (byDays ? Math.round(i * total / n) : Math.min(total, i * plan.pages));
+  const days = Array.from({ length: n }, (_, i) => { const size = edge(i + 1) - edge(i); return { size, done: Math.max(0, Math.min(size, got - edge(i))) }; });
+  const day = daysBetween(start, today) + 1, open = days.findIndex(d => d.done < d.size) + 1;
+  return { days, now: byDays ? (day >= 1 && day <= n ? day : 0) : open };
+}
+
 // صفحات متصلة تُجمع: [1, 2, 3, 7] تصبح [[1, 3], [7, 7]]
 export function runs(pages) {
   const out = [];

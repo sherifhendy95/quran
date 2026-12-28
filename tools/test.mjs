@@ -60,6 +60,16 @@ w = W.wirdFor(k, day(-10)); assert.deepEqual([w.early, w.target, w.daysLeft, w.f
 w = W.wirdFor(k, D); assert.deepEqual([w.early, w.target, w.finish], [false, 41, day(14)]);
 w = W.wirdFor(k, day(14)); assert.deepEqual([w.daysLeft, w.target], [1, 604]);
 k = W.newKhatma(W.datesPlan(day(-5), day(14)), 1, D); assert.equal(W.wirdFor(k, D).target, 41); // بداية ماضية: الباقي من اليوم
+// بتلة لكل يوم: مجموعها صفحات الخطة، ومن التزم امتلأت بتلاته حتى يومه
+for (const days of [1, 7, 15, 30, 90, 604]) {
+  const kk = W.newKhatma({ mode: 'days', days }, 1, D); let pt = W.petals(kk, D);
+  assert.deepEqual([pt.days.length, pt.now, pt.days.reduce((s, x) => s + x.size, 0)], [days, 1, 604]);
+  for (let d = 0; d < days; d++) { W.wirdFor(kk, day(d)).pages.forEach((p) => { kk.read[p] = day(d); }); pt = W.petals(kk, day(d)); assert.equal(pt.now, d + 1); assert.ok(pt.days.slice(0, d + 1).every(x => x.done === x.size), `${days}/${d}`); }
+  assert.ok(pt.days.every(x => x.done === x.size)); assert.equal(W.petals(kk, day(days)).now, 0);
+}
+k = W.newKhatma({ mode: 'pages', pages: 10 }, 59, D); assert.deepEqual([W.petals(k, D).days.length, W.petals(k, D).days.at(-1).size], [55, 6]);
+for (let p = 59; p <= 72; p++) k.read[p] = D;
+assert.deepEqual([W.petals(k, D).now, W.petals(k, D).days.slice(0, 3).map(x => x.done)], [2, [10, 4, 0]]);
 // ما يُقرأ اليوم في أي موضع يُحسب من ورد اليوم، والعدد لا يتغير أثناء اليوم
 k = W.newKhatma({ mode: 'days', days: 30 }, 1, D);
 for (let p = 49; p <= 58; p++) k.read[p] = D;
