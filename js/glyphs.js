@@ -38,19 +38,58 @@ function pump() {
     load(p).then(() => { failed.delete(p); }, () => { failed.set(p, (failed.get(p) ?? 0) + 1); }).then(() => { busy--; loading.delete(p); wanted.delete(p); onReady(p); pump(); });
   }
 }
-async function load(p) {
+// حفظ الخطوط على الجهاز نفسه. شروط مؤسسة القرآن تشترط له حساب مطوّر نشطًا باسم صاحب التطبيق، فلا يُفعَّل قبله
+export const SAVING = false;
+const STORE = 'quran-fonts';
+const store = async () => (SAVING && 'caches' in self ? caches.open(STORE) : null);
+const good = async (res, p) => {
+  if (!res?.ok) return null;
+  const data = await res.arrayBuffer();
+  return hex(await crypto.subtle.digest('SHA-256', data)).startsWith(D.sha[p - 1]) ? data : null;
+};
+// من المحفوظ على الجهاز، ثم من المتصفح أو الشبكة. ونسخة ناقصة أو قديمة تُستبدل من الشبكة
+async function bytes(p) {
+  const url = URL_(p), box = await store(), kept = box && await good(await box.match(url), p);
+  if (kept) return kept;
   const get = async (cache) => {
-    const res = await fetch(URL_(p), { credentials: 'omit', referrerPolicy: 'no-referrer', cache, signal: AbortSignal.timeout?.(20000) });
+    const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache, signal: AbortSignal.timeout?.(20000) });
     if (!res.ok) throw new Error(res.status);
-    const data = await res.arrayBuffer();
-    return hex(await crypto.subtle.digest('SHA-256', data)).startsWith(D.sha[p - 1]) ? data : null;
+    return good(res, p);
   };
-  // نسخة ناقصة أو تالفة في ذاكرة المتصفح تُستبدل من الشبكة
   const data = await get('default') ?? await get('reload');
   if (!data) { changed.add(p); throw new Error('changed'); }
-  const face = await new FontFace(family(p), data).load();
+  if (box) await box.put(url, new Response(data.slice(0), { headers: { 'content-type': 'font/woff2' } }));
+  return data;
+}
+async function load(p) {
+  const face = await new FontFace(family(p), await bytes(p)).load();
   document.fonts.add(face); fonts.set(p, face);
 }
+// المصحف كله مرة واحدة. ما حُفظ من قبل لا يُعاد، والإيقاف يُبقي ما وصل
+export const SIZE = 98; // ميجابايت
+export async function saved() {
+  const box = await store(); if (!box || !D) return 0;
+  return (await box.keys()).length;
+}
+export async function saveAll(step, stop) {
+  const box = await store(), have = new Set((await box.keys()).map(r => r.url)), left = [];
+  for (let p = 1; p <= 604; p++) if (!have.has(URL_(p))) left.push(p);
+  let n = 604 - left.length, error = null; step(n);
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (left.length && !error && !stop.aborted) {
+      const p = left.shift();
+      for (let k = 0; ; k++) {
+        try { await bytes(p); step(++n); break; } catch (e) {
+          if (e.name === 'QuotaExceededError') { error = 'full'; break; }
+          if (k === 2 || stop.aborted) { error ??= stop.aborted ? null : 'offline'; break; }
+          await new Promise(f => setTimeout(f, 800 * 2 ** k));
+        }
+      }
+    }
+  }));
+  return { n, error };
+}
+export const forget = () => caches.delete(STORE);
 // ما بعُد عن الصفحة المفتوحة يُحذف من الذاكرة ويبقى في ذاكرة المتصفح. والأولى تبقى: منها رسم البسملة
 export function trim(center) {
   for (const [p, f] of fonts) if (p !== 1 && Math.abs(p - center) > KEEP) { document.fonts.delete(f); fonts.delete(p); }

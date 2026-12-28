@@ -280,6 +280,7 @@ async function settings() {
       <div class="opt"><label for="s-time">تذكير يومي عبر تقويم جهازك</label><span class="pair"><input type="time" id="s-time" value="${s.reminder}"><button class="btn quiet" type="button" id="s-ics">أضف للتقويم</button></span></div></section>
     <section><h2>الاستخدام دون إنترنت</h2>
       <p id="s-off" role="status">يُفحص…</p>
+      ${G.SAVING ? '<div id="s-all"></div>' : ''}
       ${standalone ? '<p class="muted">التطبيق مثبّت على هذا الجهاز.</p>' : installEvent ? '<button class="btn" type="button" id="s-install">ثبّت التطبيق</button>'
       : `<p class="muted">${ios ? 'للتثبيت على الآيفون: افتح الصفحة في Safari، اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».' : 'للتثبيت: افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'}</p>`}</section>
     <section id="s-link"></section>
@@ -302,6 +303,7 @@ async function settings() {
   $('#s-imp').onclick = () => $('#s-file').click();
   $('#s-file').onchange = async (e) => { try { importJSON(await e.target.files[0].text()); theme.apply(); toast('استُعيدت النسخة'); settings(); } catch { toast('الملف ليس نسخة احتياطية من هذا التطبيق'); } };
   linkSection();
+  saveSection();
   const off = $('#s-off'), ready = await offlineReady();
   if (off.isConnected) off.textContent = ready ? 'المصحف والتفسير محفوظان على جهازك، ويعملان دون إنترنت.' : 'لم يكتمل حفظ المصحف على جهازك بعد. أبقِ الصفحة مفتوحة مع اتصال بالإنترنت.';
 }
@@ -337,6 +339,26 @@ function offerLink(url) {
   dialog(`<h2>${L.linked() ? 'تغيير الملف المربوط؟' : 'ربط هذا الجهاز؟'}</h2><p>سيُحفظ تقدّمك في ملف Google Sheet الذي جاء منه هذا الرابط، ويُدمج مع تقدّم أجهزتك الأخرى. تابع فقط إن كان الملف ملفك.</p>
     <div class="acts"><button class="btn" type="button" id="l-yes">اربط هذا الجهاز</button><button class="btn quiet" type="button" data-close>إلغاء</button></div>`, (d) => {
     $('#l-yes', d).onclick = async (e) => { e.target.disabled = true; e.target.textContent = 'يُربط…'; await connect(url); d.close(); linkSection(); };
+  });
+}
+// تحميل رسم الصفحات كلها بضغطة. يستمر إن خرجت من الإعدادات، ويقف إن أُغلق التطبيق ثم يكمل من حيث وقف
+let saving = null, savedNow = 0;
+async function saveSection(note = '') {
+  const el = $('#s-all'); if (!el) return;
+  if (!saving) savedNow = await G.saved();
+  const n = savedNow, all = n >= 604, mb = Math.round(G.SIZE * (604 - n) / 604);
+  el.innerHTML = saving ? `<p class="muted">يُحمَّل رسم الصفحات: <b id="s-n">${ar(n)}</b> من ${ar(604)}. أبقِ التطبيق مفتوحًا.</p><progress max="604" value="${n}" aria-label="تقدّم التحميل"></progress><div class="acts"><button class="btn quiet" type="button" id="s-stop">أوقف</button></div>`
+    : all ? '<p>رسم الصفحات الـ٦٠٤ محفوظ على هذا الجهاز، ولا يحتاج إنترنت.</p><div class="acts"><button class="btn quiet" type="button" id="s-del">احذفه من الجهاز</button></div>'
+    : `<p class="muted">${note || (n ? `محفوظ ${ar(n)} صفحة من ${ar(604)} برسم المصحف المطبوع.` : 'رسم المصحف المطبوع يُحمَّل مع كل صفحة تفتحها. حمّله كله مرة واحدة ليظهر دون إنترنت.')}</p><div class="acts"><button class="btn" type="button" id="s-save">${n ? 'أكمل التحميل' : 'حمّل المصحف كله'} (${ar(mb)} ميجابايت)</button></div>`;
+  const on = (id, f) => { const b = $(id, el); if (b) b.onclick = f; };
+  on('#s-stop', () => saving?.abort());
+  on('#s-del', async () => { await G.forget(); saveSection(); });
+  on('#s-save', async () => {
+    saving = new AbortController(); saveSection();
+    let r; try { r = await G.saveAll((k) => { savedNow = k; const t = $('#s-n'); if (t) { t.textContent = ar(k); $('#s-all progress').value = k; } }, saving.signal); } catch { r = { n: 0, error: 'full' }; }
+    saving = null;
+    if (r.n >= 604) toast('حُفظ رسم المصحف كله على هذا الجهاز');
+    saveSection(r.error === 'full' ? 'المساحة المتاحة على الجهاز لا تكفي. أفرغ مساحة ثم أكمل، فما حُمّل محفوظ.' : r.error ? 'انقطع الاتصال. ما حُمّل محفوظ، فأكمل متى عاد.' : '');
   });
 }
 async function offlineReady() {

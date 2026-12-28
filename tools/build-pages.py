@@ -12,6 +12,10 @@ src, fonts = sys.argv[1], pathlib.Path(sys.argv[2])
 out = pathlib.Path(__file__).resolve().parent.parent / 'data/pages.json'
 q = json.load(open(src)); W = len(q['words']); ay, ps, ls = q['ayah_starts'], q['page_starts'], q['line_starts']
 EM, FIRST = 15.56, 0xfc41
+# ملفات أحدث عند المصدر مما في مستودع Quran.com، قورنت به رسمة رسمة (tools/compare-fonts.html):
+# الرسم واحد، إلا مسافة بين كلمتين في صفحتي ٧٢ و٢٥٠ (السطر الثامن في كلتيهما)
+NEWER = dict(x.split(':') for x in '''5:016353d24a47b1c1 6:4cc610a73da9f73b 7:6fccb099d32fd8d6 12:d0f8750c563f60d4 13:519e440dc9a5f4a3 14:b3d02bdee299d76f 15:810f117f68ea0368 46:ba19f30997f3ccbf 72:c4783a09a7ef7205 76:eabb29b928c473bc 83:f3c317b1bc61d64f 100:7516a84aea73f3f1 101:ffe8b503308b3b52 161:355c969daa6a9eaf 175:81fa9e1ddabaa828 245:fb9e88ae032fc93d 250:d8d86e7e07e2831f 379:f77c617b33e8a255 540:67c0820e4fa2adf6 590:b1e8decaec45632a'''.split())
+WIDER = {72: (7, 13), 250: (7, 40)}
 ends = {(ay[i + 1] if i + 1 < len(ay) else W) - 1 for i in range(len(ay))}
 sura_at = {ay[s['first_ayah']]: i for i, s in enumerate(q['surahs'])}
 line_of = {w: i for i, l in enumerate(ls) for w in range(l, ls[i + 1] if i + 1 < len(ls) else W)}
@@ -74,5 +78,7 @@ for p in range(1, 605):
         rows = len(st) + sum(1 + (sura_at[d['tok'][h][0]] != 8) for h in d['heads']) - (p in moved) + (p + 1 in moved)
         assert rows == 15 and got[p][0] < 3, (p, rows, got[p][0])
     lines.append(st); widths.append([round(float(d['pre'][b] - d['pre'][a]) * 100) for a, b in zip(e, e[1:])])
+for p, h in NEWER.items(): pages[int(p)]['sha'] = h
+for p, (i, w) in WIDER.items(): widths[p - 1][i] += w
 json.dump({'marks': {w: n for w, n in glyphs.items() if n != 1}, 'lines': lines, 'widths': widths, 'moved': moved, 'sha': [pages[p]['sha'] for p in range(1, 605)]}, open(out, 'w'), separators=(',', ':'))
 print('صفحات', len(lines), 'أسماء سور في آخر الصفحة السابقة', moved, 'أعلى كلفة', sorted(((round(v[0], 2), p) for p, v in got.items()), reverse=True)[:5])

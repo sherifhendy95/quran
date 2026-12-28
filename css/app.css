@@ -208,3 +208,5 @@ details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 10px
 @media (max-width: 380px) { .hz { min-width: 58px; font-size: 12.500px; } .resume b { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 @media (max-width: 600px) { .two .ljuz { display: none; } .two .lname { flex: 1; } }
+
+#s-all { margin: 14px 0; } #s-all progress { width: 100%; height: 8px; accent-color: var(--turq); margin: 4px 0 12px; }
