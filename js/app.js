@@ -1,6 +1,6 @@
 import * as K from './quran.js';
 import { S, onChange, startKhatma, changePlan, closeKhatma, cancelKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
-import { addDays, streak, TOTAL } from './wird.js';
+import { addDays, streak, skipped, TOTAL } from './wird.js';
 import { goalAyah, pendingStop } from './summary.js';
 import * as L from './link.js';
 import * as R from './reader.js';
@@ -18,7 +18,6 @@ function count(n, one, two, few, many) {
 }
 const pagesN = n => count(n, 'صفحة واحدة', 'صفحتان', 'صفحات', 'صفحة');
 const daysN = n => count(n, 'يوم واحد', 'يومان', 'أيام', 'يومًا');
-const range = p => (p.length === 1 ? `صفحة ${ar(p[0])}` : `من صفحة ${ar(p[0])} إلى ${ar(p.at(-1))}`);
 const nameOnPage = p => K.Q.surahs[K.surahOf(K.firstAyahOn(p))].name;
 
 function openPage(p) { R.goPage(p); go('#/m'); }
@@ -66,13 +65,16 @@ function marksHTML() {
   return `<section class="pmarks"><h2>علاماتك</h2><ul class="rows">${all.slice(0, 4).map(m => `<li><button type="button" class="row" data-ayah="${m.a}"><svg class="pm"><use href="#i-mark"/></svg><b class="q">${K.Q.surahs[K.surahOf(m.a)].name}</b><span class="meta">${placeText(m.a)}</span></button></li>`).join('')}</ul>${all.length > 4 ? '<a class="more" href="#/i/marks">كل العلامات</a>' : ''}</section>`;
 }
 
+const spanRow = (word, p, a) => `<li><button type="button" class="row" data-ayah="${a}"><span class="w">${word}</span><b>صفحة ${ar(p)}</b><span class="meta"><span class="q">سُورَةُ ${K.Q.surahs[K.surahOf(a)].name}</span>، الآية ${ar(K.numberOf(a))}</span></button></li>`;
 function wirdHTML(w) {
   if (w.khatmaDone) return `<section class="wird done"><h2>أتممت الختمة</h2><p>قرأت المصحف كاملًا، تقبّل الله منك وجعله حجة لك.</p><button class="btn" id="h-again" type="button">ابدأ ختمة جديدة</button></section>`;
   const left = w.pages.length - w.done.length;
-  const here = pendingStop(), goal = goalAyah(w);
+  const here = pendingStop(), goal = goalAyah(w), gaps = skipped(w.pages);
   return `<section class="wird${w.complete ? ' done' : ''}">
     <h2>${w.complete ? 'أتممت ورد اليوم' : 'ورد اليوم'}</h2>
-    <p>${range(w.pages)}، ${w.complete ? 'تقبّل الله منك' : w.done.length ? `بقي ${pagesN(left)}` : pagesN(w.pages.length)}</p>
+    <p>${w.complete ? `${pagesN(w.pages.length)}، تقبّل الله منك` : w.done.length ? `${pagesN(w.pages.length)}، بقي منها ${ar(left)}` : pagesN(w.pages.length)}</p>
+    <ul class="rows span">${spanRow('من', w.pages[0], K.ayahOnPage(w.pages[0]))}${spanRow('إلى', w.pages.at(-1), K.lastAyahOn(w.pages.at(-1)))}</ul>
+    ${gaps.length ? `<p class="gaps">لا يشمل ما قرأته من قبل: ${gaps.map(([a, b]) => (a === b ? `صفحة ${ar(a)}` : `صفحات ${ar(a)}–${ar(b)}`)).join('، ')}</p>` : ''}
     <div class="segs" role="progressbar" aria-label="ورد اليوم" aria-valuemin="0" aria-valuemax="${w.pages.length}" aria-valuenow="${w.done.length}">${w.pages.map((p, i) => `<i${i < w.done.length ? ' class="on"' : ''}></i>`).join('')}</div>
     ${w.next ? `<button class="btn next-wird" type="button" data-ayah="${goal}"><b>${w.done.length || here ? 'أكمل الورد' : 'ابدأ الورد'}</b><span>سورة ${K.Q.surahs[K.surahOf(goal)].name}، ${placeText(goal)}</span></button>` : ''}
   </section>`;

@@ -42,6 +42,13 @@ export function wirdFor(khatma, today) {
   return { pages, done, next, target, daysLeft, readCount, remaining, finish, complete: pages.length > 0 && done.length === pages.length, khatmaDone: remaining === 0 };
 }
 
+// صفحات قُرئت من قبل فتخطاها الورد: مجموعات متصلة [من، إلى]
+export function skipped(pages) {
+  const out = [];
+  pages.forEach((p, i) => { if (i && p > pages[i - 1] + 1) out.push([pages[i - 1] + 1, p - 1]); });
+  return out;
+}
+
 export function streak(log, today) {
   let n = 0, k = today;
   if (!log[k]?.d) k = addDays(k, -1); // يوم لم ينته بعد لا يقطع السلسلة

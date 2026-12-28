@@ -67,6 +67,8 @@ export function ayahOnPage(p) {
   return Q.ayahs[a] < Q.pages[p - 1] && a < 6235 && pageOf(a + 1) === p ? a + 1 : a;
 }
 
+export const lastAyahOn = p => floorIndex(Q.ayahs, (Q.pages[p] ?? words.length) - 1);
+
 // ربع يبدأ في هذه الصفحة، كما يُكتب في هامش المصحف
 export function quarterOn(p) {
   const from = Q.pages[p - 1], to = Q.pages[p] ?? words.length, i = Q.quarters.findIndex(a => Q.ayahs[a] >= from && Q.ayahs[a] < to);

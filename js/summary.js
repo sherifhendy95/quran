@@ -1,7 +1,7 @@
 // أين وصل القارئ: لزر «أكمل الورد»، وللملخص المكتوب في ملف الربط
 import * as K from './quran.js';
 import { S, wird, today } from './store.js';
-import { wirdFor, addDays, streak, TOTAL } from './wird.js';
+import { wirdFor, addDays, streak, skipped, TOTAL } from './wird.js';
 
 // موضع التوقف أو العلامة أولًا، ما لم يصفح القارئ صفحته بعد وضعها.
 // وإلا فالصفحة التي وصل إليها إن كانت من الورد ولم تُقرأ، ثم أول صفحة باقية
@@ -14,7 +14,8 @@ export function goalAyah(w) {
 }
 
 const place = a => `سورة ${K.Q.surahs[K.surahOf(a)].name.normalize('NFC').replace(/[\u064b-\u0652\u0670\u06e1\u0653]/g, '')}، الآية ${K.numberOf(a)}، الحزب ${K.hizbOfAyah(a)}، صفحة ${K.pageOf(a)}`;
-const span = p => (p.length ? `من صفحة ${p[0]} إلى صفحة ${p.at(-1)} (${p.length} صفحة)` : 'لا شيء');
+const spot = (p, a) => `صفحة ${p} (${place(a).split('، الحزب')[0]})`;
+const span = p => (p.length ? `من ${spot(p[0], K.ayahOnPage(p[0]))} إلى ${spot(p.at(-1), K.lastAyahOn(p.at(-1)))}، ${p.length} صفحة${skipped(p).length ? ` عدا ما قرأه من قبل: ${skipped(p).map(([a, b]) => (a === b ? a : `${a}-${b}`)).join('، ')}` : ''}` : 'لا شيء');
 
 export function rows(now = new Date()) {
   const t = today(), w = wird(), out = [['آخر تحديث', `${t} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`]];
