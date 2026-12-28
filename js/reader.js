@@ -106,7 +106,8 @@ export function redraw(p) {
   if (flip) { late.add(p); return; }
   const list = p === 1 ? $$('.pg', box).filter(e => e.querySelector('.bsm') || e.dataset.p === '1') : $$(`.pg[data-p="${p}"]`, box);
   for (const el of list) {
-    if (el.classList.contains('print') && p !== 1) continue;
+    const now = el.classList.contains('print');
+    if (now === G.ready(+el.dataset.p) && (p !== 1 || !now) && !el.classList.contains('hold')) continue;
     el.outerHTML = textHTML(+el.dataset.p);
   }
   if (list.length && selected !== null) for (const el of slides.values()) paint(el);
@@ -123,15 +124,25 @@ function slide(i) {
   }
   return el;
 }
+// خطوط ما حولنا، والأقرب أولًا. وما تعذّر تحميله يُعاد وحده، وما وصل والقارئ مغلق يُرسم الآن
+let again;
+const near = i => [i, i + 1, i - 1, i + 2, i + 3, i - 2].filter(k => k >= 0 && k < count).flatMap(pagesOf);
+const ask = i => { G.trim(pagesOf(i)[0]); G.want([...pagesOf(i), 1, ...near(i)]); };
+function inkUp() {
+  if (!active || big) return;
+  const list = near(cur).filter(p => !G.refused(p)); ask(cur);
+  for (const el of $$('.pg', box)) { const p = +el.dataset.p; if (el.classList.contains('print') !== G.ready(p)) redraw(p); }
+  clearTimeout(again);
+  if (list.some(p => !G.ready(p))) again = setTimeout(inkUp, G.pause(list));
+}
 function window_(i) {
-  // خطوط ما حولنا، والأقرب أولًا
-  for (const k of [i, i + 1, i - 1, i + 2, i - 2]) if (k >= 0 && k < count) pagesOf(k).forEach(G.want);
-  G.want(1);
+  if (!big) ask(i);
   for (let k = Math.max(0, i - 1); k <= Math.min(count - 1, i + 1); k++) slide(k);
   for (const [k, el] of slides) {
     if (Math.abs(k - i) > 2) { el.remove(); slides.delete(k); } else { el.classList.toggle('on', k === i); el.classList.toggle('up', k === i); el.classList.toggle('far', Math.abs(k - i) > 1); el.inert = k !== i; if (k !== i) el.firstChild.scrollTop = 0; }
   }
   clearTimeout(prepTimer); prepTimer = setTimeout(prepare, 60);
+  inkUp();
 }
 function ribbons() {
   for (const b of $$('[data-mark]', box)) b.setAttribute('aria-pressed', isPageMarked(+b.dataset.mark));
@@ -478,7 +489,8 @@ async function wake(on) {
     lock?.addEventListener('release', () => { lock = null; }, { once: true });
   } catch { lock = null; }
 }
-document.addEventListener('visibilitychange', () => { if (active) { wake(!document.hidden); chrome(); } });
+document.addEventListener('visibilitychange', () => { if (active) { wake(!document.hidden); chrome(); if (!document.hidden) inkUp(); } });
+addEventListener('online', inkUp);
 
 export function enter(quiet = false) {
   root.hidden = false; active = true; last = performance.now();

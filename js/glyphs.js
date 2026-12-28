@@ -2,10 +2,10 @@
 // الخطوط لمجمع الملك فهد، وتُحمَّل من مؤسسة القرآن وقت القراءة ولا تُنشر مع التطبيق.
 // لا يُستعمل ملف إلا إن طابقت بصمته ما رُوجع عليه، وإلا تبقى الصفحة بالخط المحفوظ مع التطبيق.
 const URL_ = p => `https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p${p}.woff2`;
-const FIRST = 0xfc41, KEEP = 24, PATIENCE = 1500;
+const FIRST = 0xfc41, KEEP = 12, PATIENCE = 2500;
 export const LINE = 15.56; // عرض السطر المطبوع بوحدة em
 let D = null, onReady = () => {};
-const fonts = new Map(), wanted = new Map(); // الجاهز، وما طُلب ولم يصل: متى طُلب
+const fonts = new Map(), wanted = new Map(), failed = new Map(); // الجاهز، وما طُلب ولم يصل: متى طُلب، وما تعذّر: عدد المحاولات
 
 export async function init(notify) {
   onReady = notify;
@@ -18,24 +18,45 @@ export const titleMoved = p => !!D && D.moved.includes(p);
 export const family = p => `mushaf-p${p}`;
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-export async function want(p) {
-  if (!D || p < 1 || p > 604) return;
-  if (fonts.has(p)) { const f = fonts.get(p); fonts.delete(p); fonts.set(p, f); return; }
-  if (wanted.has(p)) return;
-  wanted.set(p, performance.now());
-  setTimeout(() => { if (wanted.has(p)) onReady(p); }, PATIENCE + 20);
-  try {
-    const res = await fetch(URL_(p), { credentials: 'omit', referrerPolicy: 'no-referrer' });
+// الصفحات المطلوبة بترتيب أهميتها. ثلاثة ملفات في الوقت الواحد، فلا تنافس الصفحة المفتوحة ما بعدها على اتصال ضعيف
+let queue = [], busy = 0;
+export function want(list) {
+  if (!D) return;
+  queue = [...new Set(list)].filter(p => p >= 1 && p <= 604 && !fonts.has(p) && !changed.has(p));
+  const now = performance.now();
+  for (const p of queue) if (!wanted.has(p)) { wanted.set(p, now); setTimeout(() => { if (!fonts.has(p)) onReady(p); }, PATIENCE + 20); }
+  for (const p of wanted.keys()) if (!queue.includes(p) && !loading.has(p)) wanted.delete(p);
+  pump();
+}
+const loading = new Set(), changed = new Set(); // changed: ملفها عند المصدر ليس الذي رُوجع عليه، فلا يُطلب ثانية
+export const refused = p => changed.has(p);
+function pump() {
+  while (busy < 3) {
+    const p = queue.find(x => !loading.has(x));
+    if (p === undefined) return;
+    queue = queue.filter(x => x !== p); loading.add(p); busy++;
+    load(p).then(() => { failed.delete(p); }, () => { failed.set(p, (failed.get(p) ?? 0) + 1); }).then(() => { busy--; loading.delete(p); wanted.delete(p); onReady(p); pump(); });
+  }
+}
+async function load(p) {
+  const get = async (cache) => {
+    const res = await fetch(URL_(p), { credentials: 'omit', referrerPolicy: 'no-referrer', cache, signal: AbortSignal.timeout?.(20000) });
     if (!res.ok) throw new Error(res.status);
     const data = await res.arrayBuffer();
-    if (!hex(await crypto.subtle.digest('SHA-256', data)).startsWith(D.sha[p - 1])) throw new Error('changed');
-    const face = await new FontFace(family(p), data).load();
-    document.fonts.add(face); fonts.set(p, face);
-    // الصفحة الأولى تبقى: منها رسم البسملة
-    for (const [k, f] of fonts) { if (fonts.size <= KEEP) break; if (k !== 1 && Math.abs(k - p) > 6) { document.fonts.delete(f); fonts.delete(k); } }
-  } catch { /* بلا اتصال: يُعاد الطلب عند العودة إلى الصفحة */ }
-  wanted.delete(p); onReady(p);
+    return hex(await crypto.subtle.digest('SHA-256', data)).startsWith(D.sha[p - 1]) ? data : null;
+  };
+  // نسخة ناقصة أو تالفة في ذاكرة المتصفح تُستبدل من الشبكة
+  const data = await get('default') ?? await get('reload');
+  if (!data) { changed.add(p); throw new Error('changed'); }
+  const face = await new FontFace(family(p), data).load();
+  document.fonts.add(face); fonts.set(p, face);
 }
+// ما بعُد عن الصفحة المفتوحة يُحذف من الذاكرة ويبقى في ذاكرة المتصفح. والأولى تبقى: منها رسم البسملة
+export function trim(center) {
+  for (const [p, f] of fonts) if (p !== 1 && Math.abs(p - center) > KEEP) { document.fonts.delete(f); fonts.delete(p); }
+}
+// مهلة قبل إعادة ما تعذّر، تطول مع كل محاولة
+export const pause = pages => Math.min(30000, 1500 * 2 ** (Math.max(1, ...pages.map(p => failed.get(p) ?? 1)) - 1));
 
 // سطور الصفحة: كل سطر أجزاء حسب الآيات { a, start, text, no } وعرضه الطبيعي
 export function rows(p, Q, ayahOf) {

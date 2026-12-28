@@ -1,5 +1,5 @@
 // يحفظ التطبيق كاملًا على الجهاز. VERSION يكتبه tools/release.mjs من محتوى الملفات
-const VERSION = 'ad8a20f391';
+const VERSION = 'f60c623f00';
 const CACHE = `mushaf-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
@@ -23,6 +23,8 @@ self.addEventListener('message', (e) => { if (e.data === 'update') self.skipWait
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return;
+  // صفحات الأدوات في tools/ ليست من التطبيق
+  if (url.href.startsWith(`${self.registration.scope}tools/`)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(e.request.mode === 'navigate' ? './' : e.request, { ignoreSearch: true });
