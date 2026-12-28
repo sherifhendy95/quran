@@ -34,6 +34,10 @@ let m = M(phone, ipad); assert.deepEqual(m.khatma.read, { 1: 'x', 3: 'y' }); ass
 eq(M(empty(), phone, true).khatma.read, phone.khatma.read);
 // آيباد بختمة أحدث بدأت قبل الربط: ختمة الملف هي المعتمدة عند أول ربط
 m = M({ ...empty(), kt: 99, khatma: K() }, phone, true); assert.deepEqual(m.khatma.read, { 1: 'x', 2: 'x' }); assert.equal(m.kt, 5);
+// ما قُرئ على الجهاز قبل الربط يُضاف إلى ختمة الملف ولا يضيع، والخطة خطة الملف
+m = M({ ...empty(), kt: 99, khatma: K({ read: { 5: 'y', 6: 'y' }, plan: { mode: 'days', days: 7 } }) }, phone, true);
+assert.deepEqual(m.khatma.read, { 1: 'x', 2: 'x', 5: 'y', 6: 'y' }); assert.deepEqual(m.khatma.plan, phone.khatma.plan); assert.equal(m.kt, 5);
+m = M(phone, { ...empty(), kt: 50 }, true); assert.deepEqual(m.khatma.read, phone.khatma.read); assert.equal(m.kt, 51);
 // إلغاء الختمة يصل إلى الجهاز الآخر
 assert.equal(M(phone, { ...empty(), kt: 50 }).khatma, null);
 // علامة أُزيلت على جهاز لا تعود من الآخر، وإن وُضعت بعد الإزالة بقيت

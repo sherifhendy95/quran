@@ -35,13 +35,17 @@ function mergeMarks(a, b, key, prefix, gone) {
   return [...by.values()].filter(m => !((gone[prefix + m[key]] ?? 0) >= m.t)).sort((x, y) => y.t - x.t || x[key] - y[key]);
 }
 
-// first: أول ربط لهذا الجهاز، فالختمة المحفوظة على الملف هي المعتمدة
+// صفحات ختمتين معًا، بخطة الثانية وبدايتها
+export const adoptKhatma = (from, into) => ({ ...into, planT: into.planT ?? 0, ...(({ read, ch }) => ({ read, ch }))(mergeKhatma(from, into)) });
+
+// first: أول ربط لهذا الجهاز. خطة الملف هي المعتمدة، وتُضاف إليها الصفحات المقروءة على الجهاز
 export function mergeState(local, remote, first = false) {
   const a = local, b = remote, gone = {};
   for (const k of new Set([...Object.keys(a.gone ?? {}), ...Object.keys(b.gone ?? {})])) gone[k] = Math.max(a.gone?.[k] ?? 0, b.gone?.[k] ?? 0);
   const out = { v: 1, gone: sorted(gone) };
   out.kt = Math.max(a.kt ?? 0, b.kt ?? 0);
-  if (first && b.khatma) { out.khatma = b.khatma; out.kt = b.kt ?? 0; }
+  if (first && b.khatma) { out.khatma = a.khatma ? adoptKhatma(a.khatma, b.khatma) : b.khatma; out.kt = b.kt ?? 0; }
+  else if (first && a.khatma) { out.khatma = a.khatma; out.kt = Math.max(a.kt ?? 0, (b.kt ?? 0) + 1); }
   else if ((a.kt ?? 0) === (b.kt ?? 0) && a.khatma && b.khatma) out.khatma = mergeKhatma(a.khatma, b.khatma);
   else out.khatma = later(a.khatma, a.kt, b.khatma, b.kt) ?? null;
   out.stop = later(a.stop, a.stopT, b.stop, b.stopT) ?? null; out.stopT = Math.max(a.stopT ?? 0, b.stopT ?? 0);

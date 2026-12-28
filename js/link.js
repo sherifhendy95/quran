@@ -1,6 +1,6 @@
 // الربط التلقائي بملف Google Sheet يملكه القارئ (tools/sheet-link.gs)
 import * as store from './store.js';
-import { mergeState, parseLink, canon } from './sync.js';
+import { mergeState, adoptKhatma, parseLink, canon } from './sync.js';
 import { rows } from './summary.js';
 
 const KEY = 'mushaf.link';
@@ -76,6 +76,7 @@ export async function connect(text) {
   if (!parsed) return 'format';
   const old = link;
   try { localStorage.setItem('mushaf.before-link', store.exportJSON()); } catch { /* نسخة احتياطية قبل أول دمج */ }
+  try { localStorage.setItem('mushaf.recovered', '1'); } catch { /* الدمج الجديد لا يترك شيئًا */ }
   link = { ...parsed, rev: null, dirty: true, at: null };
   await sync();
   if (status) { const s = status; link = old; status = ''; persist(); tell(); return s; }
@@ -84,8 +85,12 @@ export async function connect(text) {
 export function disconnect() { link = null; status = ''; clearTimeout(timer); timer = 0; persist(); tell(); }
 
 export function start() {
+  // قبل متابعة التغييرات تُعلَّم الحالة المستعادة لتُرسل في أول مزامنة
+  const back = link ? store.recoverBeforeLink(adoptKhatma) : 0;
+  if (back) { link.dirty = true; persist(); }
   store.onChange(() => { if (!link || applying) return; version++; link.dirty = true; persist(); schedule(); });
   addEventListener('online', sync);
   document.addEventListener('visibilitychange', () => { if (!link) return; if (!document.hidden || link.dirty) sync(); });
   sync();
+  return back;
 }

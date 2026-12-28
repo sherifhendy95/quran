@@ -20,26 +20,39 @@ export function newKhatma(plan, startPage, today) {
   return { plan, start: today, startPage, read };
 }
 
-// ورد اليوم: أول N صفحة لم تُقرأ حتى نهاية أمس. القائمة لا تتغير أثناء اليوم مهما قرأت.
+// ورد اليوم N صفحة: كل ما قُرئ اليوم من الختمة في أي موضع، ثم أول الصفحات الباقية حتى يكتمل العدد.
 export function wirdFor(khatma, today) {
   const { plan, read, start, startPage } = khatma;
-  const before = p => read[p] !== undefined && read[p] !== today;
-  const unread = [];
-  for (let p = 1; p <= TOTAL; p++) if (!before(p)) unread.push(p);
+  const open = [], done = [], left = []; // open: ما لم يُقرأ حتى نهاية أمس
+  for (let p = 1; p <= TOTAL; p++) {
+    if (read[p] !== undefined && read[p] !== today) continue;
+    open.push(p); (read[p] === today ? done : left).push(p);
+  }
   let target, daysLeft = null;
   if (plan.mode === 'days') {
     daysLeft = plan.days - daysBetween(start, today);
-    target = daysLeft >= 1 ? Math.ceil(unread.length / daysLeft) : Math.ceil((TOTAL - startPage + 1) / plan.days);
+    target = daysLeft >= 1 ? Math.ceil(open.length / daysLeft) : Math.ceil((TOTAL - startPage + 1) / plan.days);
   } else target = plan.pages;
-  const pages = unread.slice(0, target);
-  const done = pages.filter(p => read[p] === today);
-  const next = pages.find(p => read[p] !== today) ?? null;
+  const todo = left.slice(0, Math.max(0, target - done.length));
+  const pages = [...done, ...todo].sort((a, b) => a - b);
   const readCount = Object.keys(read).length;
   const remaining = TOTAL - readCount;
   // الموعد المتوقع: ما يبقى بعد إتمام ورد اليوم مقسومًا على معدل اليوم
-  const afterToday = unread.length - pages.length;
-  const finish = addDays(today, target ? Math.ceil(afterToday / target) : 0);
-  return { pages, done, next, target, daysLeft, readCount, remaining, finish, complete: pages.length > 0 && done.length === pages.length, khatmaDone: remaining === 0 };
+  const finish = addDays(today, target ? Math.ceil((open.length - pages.length) / target) : 0);
+  return { pages, done, todo, next: todo[0] ?? null, target, daysLeft, open: open.length, readCount, remaining, finish, complete: pages.length > 0 && !todo.length, khatmaDone: remaining === 0 };
+}
+
+// صفحات متصلة تُجمع: [1, 2, 3, 7] تصبح [[1, 3], [7, 7]]
+export function runs(pages) {
+  const out = [];
+  for (const p of pages) if (out.length && out.at(-1)[1] === p - 1) out.at(-1)[1] = p; else out.push([p, p]);
+  return out;
+}
+// كيف يُعرض الورد: من span[0] إلى آخرها، دون skip مما قُرئ من قبل، وapart ما قرأه اليوم في موضع آخر
+export function outline(w, khatma) {
+  const whole = skipped(w.pages);
+  if (whole.every(([a, b]) => { for (let p = a; p <= b; p++) if (khatma.read[p] === undefined) return false; return true; })) return { span: w.pages, skip: whole, apart: [] };
+  return { span: w.todo, skip: skipped(w.todo), apart: runs(w.done) };
 }
 
 // صفحات قُرئت من قبل فتخطاها الورد: مجموعات متصلة [من، إلى]

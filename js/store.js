@@ -48,6 +48,28 @@ export const wird = () => (S.khatma ? wirdFor(S.khatma, today()) : null);
 
 export function startKhatma(plan, startPage) { S.khatma = newKhatma(plan, startPage, today()); S.kt = Date.now(); save(); }
 export function cancelKhatma() { S.khatma = null; S.kt = Date.now(); save(); }
+// القارئ يحدد أين وصل: ما قبل الصفحة مقروء، وما كان مقروءًا بعدها متصلًا بها يعود غير مقروء
+function moveTo(k, page) {
+  const now = Date.now(), old = reached(k); k.ch ??= {};
+  for (let p = 1; p <= Math.max(page, old); p++) {
+    if (p <= page ? k.read[p] !== undefined : k.read[p] === undefined) continue;
+    if (p <= page) k.read[p] = '0'; else delete k.read[p];
+    k.ch[p] = now;
+  }
+}
+export function reached(k = S.khatma) { let p = 0; while (k.read[p + 1] !== undefined) p++; return p; }
+export function setReached(page) { moveTo(S.khatma, page); syncDone(); save(); }
+const samePlan = (a, b) => a.mode === b.mode && a.days === b.days && a.pages === b.pages;
+// حفظ الخطة نفسها لا يعيد عدّ أيامها من اليوم
+export const planChanged = plan => !samePlan(plan, S.khatma.plan);
+// الورد الذي ستعطيه الخطة لو حُفظت، بحساب الصفحة الرئيسية نفسه
+export function preview(plan, page) {
+  if (!S.khatma) return wirdFor(newKhatma(plan, page, today()), today());
+  const k = structuredClone(S.khatma);
+  if (page !== reached(k)) moveTo(k, page);
+  if (planChanged(plan)) { k.plan = plan; k.start = today(); k.startPage = Math.min(604, reached(k) + 1); }
+  return wirdFor(k, today());
+}
 export function changePlan(plan) {
   // تغيير الخطة لا يمس الصفحات المقروءة، ويبدأ عدّ الأيام من اليوم
   S.khatma.plan = plan; S.khatma.start = today(); S.khatma.planT = Date.now();
@@ -108,6 +130,21 @@ export function togglePageMark(p, a) {
   if (isPageMarked(p)) { S.stop = { kind: 'mark', p, a }; S.stopT = Date.now(); }
   else if (S.stop?.kind === 'mark' && S.stop.p === p) { S.stop = null; S.stopT = Date.now(); }
   save(); return isPageMarked(p);
+}
+// الإصدارات السابقة تركت صفحات ختمة الجهاز عند أول ربط. تُستعاد مرة واحدة من النسخة التي حُفظت قبله
+export function recoverBeforeLink(adopt) {
+  try {
+    if (localStorage.getItem('mushaf.recovered')) return 0;
+    const old = JSON.parse(localStorage.getItem('mushaf.before-link'));
+    localStorage.setItem('mushaf.recovered', '1');
+    // ختمة بدأت بعد الربط لا يُضاف إليها شيء
+    if (!old?.khatma || !S.khatma || S.kt > Math.max(old.posT ?? 0, old.kt ?? 0)) return 0;
+    const before = Object.keys(S.khatma.read).length;
+    S.khatma = adopt(old.khatma, S.khatma);
+    const n = Object.keys(S.khatma.read).length - before;
+    if (n > 0) { syncDone(); save(); }
+    return Math.max(0, n);
+  } catch { return 0; }
 }
 // حالة قادمة من المزامنة؛ الإعدادات تبقى خاصة بكل جهاز
 export function applyState(state) { S = merge({ ...state, settings: S.settings }); syncDone(); save(); }

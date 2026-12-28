@@ -51,6 +51,17 @@ k = W.newKhatma({ mode: 'pages', pages: 10 }, 101, D); w = W.wirdFor(k, D);
 assert.deepEqual([w.pages[0], w.pages.length, w.readCount], [101, 10, 100]);
 for (let p = 101; p <= 600; p++) k.read[p] = D;
 w = W.wirdFor(k, day(1)); assert.deepEqual(w.pages, [601, 602, 603, 604]);
+// عدد صفحات اليوم يُحسب من عدد الأيام وحده
+for (const [days, n] of [[7, 87], [10, 61], [15, 41], [20, 31], [30, 21], [60, 11], [90, 7], [604, 1]]) assert.equal(W.wirdFor(W.newKhatma({ mode: 'days', days }, 1, D), D).target, n);
+// ما يُقرأ اليوم في أي موضع يُحسب من ورد اليوم، والعدد لا يتغير أثناء اليوم
+k = W.newKhatma({ mode: 'days', days: 30 }, 1, D);
+for (let p = 49; p <= 58; p++) k.read[p] = D;
+w = W.wirdFor(k, D); assert.deepEqual([w.target, w.pages.length, w.done.length, w.next, w.todo.at(-1), w.complete], [21, 21, 10, 1, 11, false]);
+let o = W.outline(w, k); assert.deepEqual([o.span[0], o.span.at(-1), o.skip, o.apart], [1, 11, [], [[49, 58]]]);
+for (let p = 1; p <= 14; p++) k.read[p] = D;
+w = W.wirdFor(k, D); assert.deepEqual([w.done.length, w.todo.length, w.complete, w.next], [24, 0, true, null]);
+k = W.newKhatma({ mode: 'pages', pages: 5 }, 1, D); k.read[3] = D; w = W.wirdFor(k, day(1)); o = W.outline(w, k);
+assert.deepEqual([w.pages, o.skip, o.apart], [[1, 2, 4, 5, 6], [[3, 3]], []]);
 assert.equal(W.streak({ [day(0)]: { d: 1 }, [day(1)]: { d: 1 } }, day(2)), 2);
 assert.equal(W.streak({ [day(0)]: { d: 1 } }, day(2)), 0);
 assert.equal(W.daysBetween('2026-03-28', '2026-03-30'), 2);

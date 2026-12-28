@@ -1,6 +1,6 @@
 import * as K from './quran.js';
-import { S, onChange, startKhatma, changePlan, closeKhatma, cancelKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
-import { addDays, streak, skipped, TOTAL } from './wird.js';
+import { S, onChange, startKhatma, changePlan, planChanged, preview, reached, setReached, closeKhatma, cancelKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
+import { addDays, streak, outline, TOTAL } from './wird.js';
 import { goalAyah, pendingStop } from './summary.js';
 import * as L from './link.js';
 import * as R from './reader.js';
@@ -49,6 +49,7 @@ function home() {
   for (const b of $$('[data-ayah]', view)) b.onclick = () => openAyah(+b.dataset.ayah);
   for (const b of $$('[data-page]', view)) b.onclick = () => openPage(+b.dataset.page);
   bindPlan(view, (plan, start) => { startKhatma(plan, start); toast('بدأت الختمة، بالتوفيق'); home(); });
+  const edit = $('#h-plan'); if (edit) edit.onclick = editPlan;
   const again = $('#h-again'); if (again) again.onclick = () => { closeKhatma(); home(); };
   for (const g of $$('.shamsa [data-juz]', view)) {
     const [from, to] = juzPages(+g.dataset.juz);
@@ -65,18 +66,28 @@ function marksHTML() {
   return `<section class="pmarks"><h2>علاماتك</h2><ul class="rows">${all.slice(0, 4).map(m => `<li><button type="button" class="row" data-ayah="${m.a}"><svg class="pm"><use href="#i-mark"/></svg><b class="q">${K.Q.surahs[K.surahOf(m.a)].name}</b><span class="meta">${placeText(m.a)}</span></button></li>`).join('')}</ul>${all.length > 4 ? '<a class="more" href="#/i/marks">كل العلامات</a>' : ''}</section>`;
 }
 
+const rangesText = r => r.map(([a, b]) => (a === b ? `صفحة ${ar(a)}` : `صفحات ${ar(a)}–${ar(b)}`)).join('، ');
+// لماذا هذا العدد اليوم؟
+function planWhy(w) {
+  const { plan } = S.khatma;
+  if (plan.mode === 'pages') return `خطتك ${pagesN(plan.pages)} كل يوم.`;
+  if (w.daysLeft < 1) return `انتهت مدة خطتك (ختمة في ${daysN(plan.days)})، وبقي ${pagesN(w.remaining)}.`;
+  return `خطتك ختمة في ${daysN(plan.days)} (اليوم ${ar(plan.days - w.daysLeft + 1)} منها). الباقي ${pagesN(w.open)} على ${daysN(w.daysLeft)}، أي ${pagesN(w.target)} في اليوم.`;
+}
 const spanRow = (word, p, a) => `<li><button type="button" class="row" data-ayah="${a}"><span class="w">${word}</span><b>صفحة ${ar(p)}</b><span class="meta"><span class="q">سُورَةُ ${K.Q.surahs[K.surahOf(a)].name}</span>، الآية ${ar(K.numberOf(a))}</span></button></li>`;
 function wirdHTML(w) {
   if (w.khatmaDone) return `<section class="wird done"><h2>أتممت الختمة</h2><p>قرأت المصحف كاملًا، تقبّل الله منك وجعله حجة لك.</p><button class="btn" id="h-again" type="button">ابدأ ختمة جديدة</button></section>`;
   const left = w.pages.length - w.done.length;
-  const here = pendingStop(), goal = goalAyah(w), gaps = skipped(w.pages);
+  const here = pendingStop(), goal = goalAyah(w), { span, skip, apart } = outline(w, S.khatma);
   return `<section class="wird${w.complete ? ' done' : ''}">
     <h2>${w.complete ? 'أتممت ورد اليوم' : 'ورد اليوم'}</h2>
     <p>${w.complete ? `${pagesN(w.pages.length)}، تقبّل الله منك` : w.done.length ? `${pagesN(w.pages.length)}، بقي منها ${ar(left)}` : pagesN(w.pages.length)}</p>
-    <ul class="rows span">${spanRow('من', w.pages[0], K.ayahOnPage(w.pages[0]))}${spanRow('إلى', w.pages.at(-1), K.lastAyahOn(w.pages.at(-1)))}</ul>
-    ${gaps.length ? `<p class="gaps">لا يشمل ما قرأته من قبل: ${gaps.map(([a, b]) => (a === b ? `صفحة ${ar(a)}` : `صفحات ${ar(a)}–${ar(b)}`)).join('، ')}</p>` : ''}
+    ${apart.length ? `<p class="gaps">قرأت منه اليوم ${rangesText(apart)}${span.length ? '، والباقي:' : '.'}</p>` : ''}
+    ${span.length ? `<ul class="rows span">${spanRow('من', span[0], K.ayahOnPage(span[0]))}${spanRow('إلى', span.at(-1), K.lastAyahOn(span.at(-1)))}</ul>` : ''}
+    ${skip.length ? `<p class="gaps">لا يشمل ما قرأته من قبل: ${rangesText(skip)}</p>` : ''}
     <div class="segs" role="progressbar" aria-label="ورد اليوم" aria-valuemin="0" aria-valuemax="${w.pages.length}" aria-valuenow="${w.done.length}">${w.pages.map((p, i) => `<i${i < w.done.length ? ' class="on"' : ''}></i>`).join('')}</div>
     ${w.next ? `<button class="btn next-wird" type="button" data-ayah="${goal}"><b>${w.done.length || here ? 'أكمل الورد' : 'ابدأ الورد'}</b><span>سورة ${K.Q.surahs[K.surahOf(goal)].name}، ${placeText(goal)}</span></button>` : ''}
+    <p class="why">${planWhy(w)} <button type="button" class="more" id="h-plan">عدّل الخطة أو موضعك</button></p>
   </section>`;
 }
 
@@ -122,20 +133,27 @@ function planForm(edit) {
     <div class="quick" id="p-quick"></div>
     <label class="num"><span id="p-label"></span><input id="p-n" type="number" inputmode="numeric" min="1" max="604" required value="${p.days ?? p.pages}"></label>
     ${edit ? '' : '<label class="num"><span>أبدأ من صفحة</span><input id="p-start" type="number" inputmode="numeric" min="1" max="604" required value="1"></label>'}
-    <p class="muted" id="p-hint" aria-live="polite"></p>
+    ${edit ? `<label class="num"><span>قرأت في هذه الختمة حتى صفحة</span><input id="p-reached" type="number" inputmode="numeric" min="0" max="603" required value="${reached()}"></label>` : ''}
+    <p class="result" id="p-hint" aria-live="polite"></p>
     <div class="acts"><button class="btn">${edit ? 'احفظ الخطة' : 'ابدأ الختمة'}</button>${edit ? '<button class="btn quiet" type="button" data-close>إلغاء</button>' : ''}</div></form>`;
+}
+function editPlan() {
+  dialog(planForm(true), d => bindPlan(d, (p) => {
+    if (planChanged(p)) changePlan(p);
+    d.close(); toast('حُفظت الخطة'); if (shown === 's') settings(); else home();
+  }));
 }
 function bindPlan(scope, done) {
   const f = $('#plan', scope); if (!f) return;
-  const n = $('#p-n', f), start = $('#p-start', f);
+  const n = $('#p-n', f), start = $('#p-start', f), at = $('#p-reached', f), was = at ? +at.value : 0;
   const mode = () => f.mode.value;
-  const from = () => (start ? +start.value || 1 : null);
-  const unread = () => (start ? TOTAL - from() + 1 : wird().remaining);
+  const plan = () => (mode() === 'days' ? { mode: 'days', days: +n.value } : { mode: 'pages', pages: +n.value });
   const hint = () => {
-    const v = +n.value; if (!v || !unread()) { $('#p-hint', f).textContent = ''; return; }
-    $('#p-hint', f).textContent = mode() === 'days'
-      ? `وردك ${pagesN(Math.ceil(unread() / v))} في اليوم، وتختم يوم ${dateText(addDays(today(), v - 1))}. إن فاتك يوم وُزّع على الأيام الباقية.`
-      : `تختم في ${daysN(Math.ceil(unread() / v))}، يوم ${dateText(addDays(today(), Math.ceil(unread() / v) - 1))}.`;
+    const out = $('#p-hint', f); out.textContent = '';
+    if (!f.checkValidity()) return;
+    const w = preview(plan(), +(at ?? start).value);
+    if (!w.pages.length) return;
+    out.innerHTML = `<b>وردك اليومي ${pagesN(w.target)}</b><span>${mode() === 'days' && w.daysLeft >= 1 ? `${pagesN(w.open)} على ${daysN(w.daysLeft)}. ` : ''}تختم يوم ${dateText(w.finish)}.${mode() === 'days' ? ' إن فاتك يوم أعاد التطبيق الحساب على الأيام الباقية.' : ''}</span>`;
   };
   const paint = (reset) => {
     const d = mode() === 'days', opts = d ? [7, 15, 30, 60, 90] : [2, 4, 5, 10, 20];
@@ -147,7 +165,7 @@ function bindPlan(scope, done) {
   f.onchange = e => paint(e.target.name === 'mode');
   f.oninput = (e) => { if (e.target.type === 'number') { hint(); for (const b of $$('[data-n]', f)) b.setAttribute('aria-pressed', b.dataset.n === n.value); } };
   $('#p-quick', f).onclick = (e) => { const b = e.target.closest('[data-n]'); if (b) { n.value = b.dataset.n; paint(); } };
-  f.onsubmit = (e) => { e.preventDefault(); const v = +n.value; done(mode() === 'days' ? { mode: 'days', days: v } : { mode: 'pages', pages: v }, from()); };
+  f.onsubmit = (e) => { e.preventDefault(); if (at && +at.value !== was) setReached(+at.value); done(plan(), start && +start.value); };
   paint();
 }
 
@@ -253,7 +271,7 @@ async function settings() {
   };
   $('#s-time').onchange = e => set('reminder', e.target.value || '20:00');
   $('#s-ics').onclick = reminder;
-  const plan = $('#s-plan'); if (plan) plan.onclick = () => dialog(planForm(true), d => bindPlan(d, (p) => { changePlan(p); d.close(); toast('حُفظت الخطة'); settings(); }));
+  const plan = $('#s-plan'); if (plan) plan.onclick = editPlan;
   const reset = $('#s-reset'); if (reset) reset.onclick = () => dialog('<h2>إلغاء الختمة الحالية؟</h2><p>تُمسح الصفحات المقروءة في هذه الختمة. علاماتك وسجل أيامك يبقيان.</p><div class="acts"><button class="btn danger" type="button" id="d-ok">ألغِ الختمة</button><button class="btn quiet" type="button" data-close>إبقاء الختمة</button></div>', (d) => { $('#d-ok').onclick = () => { cancelKhatma(); d.close(); toast('أُلغيت الختمة'); settings(); }; });
   const inst = $('#s-install'); if (inst) inst.onclick = async () => { installEvent.prompt(); await installEvent.userChoice; installEvent = null; settings(); };
   $('#s-exp').onclick = () => download(`mushaf-${today()}.json`, 'application/json', exportJSON());
@@ -385,6 +403,8 @@ async function start() {
   });
   let day = today();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== day) { day = today(); if (shown === 'home') home(); } });
-  route(); worker(); L.start();
+  route(); worker();
+  const back = L.start();
+  if (back) { toast(`أُعيدت إلى ختمتك ${pagesN(back)} قرأتها قبل ربط هذا الجهاز`); if (shown === 'home') home(); else if (shown === 'm') R.repaint(); }
 }
 start();
