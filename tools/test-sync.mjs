@@ -55,7 +55,7 @@ export function fakeSheet() {
         setNumberFormat() { return this; },
         getValues: () => Array.from({ length: n }, (_, i) => Array.from({ length: w }, (_, j) => sh.cells[r - 1 + i]?.[c - 1 + j] ?? '')),
         setValues(v) { assert.equal(v.length, n); v.forEach((row, i) => { assert.equal(row.length, w); row.forEach((x, j) => { assert.ok(String(x).length <= 50000, 'cell limit'); (sh.cells[r - 1 + i] ??= [])[c - 1 + j] = x; }); }); return this; },
-        setValue(x) { return this.setValues([[x]]); }, setFormula(x) { return this.setValues([[x]]); },
+        setFontSize() { return this; }, setFontWeight() { return this; }, setValue(x) { return this.setValues([[x]]); }, setFormula(x) { return this.setValues([[x]]); },
       };
     },
     setRightToLeft() {}, hideSheet() {}, setColumnWidth() {}, setFrozenRows() {},
