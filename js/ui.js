@@ -19,7 +19,7 @@ export const theme = {
     const t = S.settings.theme === 'auto' ? (system.matches ? 'dark' : 'light') : S.settings.theme;
     document.documentElement.dataset.theme = t;
     document.documentElement.dataset.look = S.settings.look;
-    $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--petrol').trim();
+    $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue(document.body.dataset.view === 'm' ? '--paper' : '--petrol').trim();
   },
   toggle() { set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); this.apply(); },
 };

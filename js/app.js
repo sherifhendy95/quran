@@ -1,3 +1,4 @@
+import * as G from './glyphs.js';
 import * as K from './quran.js';
 import { S, onChange, startKhatma, changePlan, planChanged, preview, reached, setReached, closeKhatma, cancelKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
 import { addDays, datesPlan, streak, outline, petals, TOTAL } from './wird.js';
@@ -284,7 +285,7 @@ async function settings() {
     <section id="s-link"></section>
     <section><h2>نسخة احتياطية</h2><p class="muted">ختمتك وعلاماتك محفوظة على هذا الجهاز. احفظ نسخة منها، أو انقلها إلى جهاز آخر.</p>
       <div class="acts"><button class="btn quiet" type="button" id="s-exp">احفظ نسخة</button><button class="btn quiet" type="button" id="s-imp">استعد نسخة</button><input type="file" id="s-file" accept="application/json,.json" hidden></div></section>
-    <section><h2>المصادر</h2><p class="muted">نص المصحف وخطه: مجمع الملك فهد لطباعة المصحف الشريف، برواية حفص عن عاصم، بترقيم مصحف المدينة وصفحاته. معاني الكلمات: الميسر في غريب القرآن الكريم. التفسير: التفسير الميسر، إعداد نخبة من العلماء. والكتابان من إصدار المجمع نفسه. التلاوة: الشيخ محمود خليل الحصري، من موقع EveryAyah. هذا التطبيق عمل مستقل وليس من إصدار المجمع.</p></section></div>`;
+    <section><h2>المصادر</h2><p class="muted">نص المصحف وخطه: مجمع الملك فهد لطباعة المصحف الشريف، برواية حفص عن عاصم، بترقيم مصحف المدينة وصفحاته. رسم الصفحات كالمصحف المطبوع: خطوط المجمع، مقدَّمة من مؤسسة القرآن (Quran Foundation)، وتُحمَّل وقت القراءة، ودون اتصال تظهر الصفحة بالخط المحفوظ مع التطبيق. معاني الكلمات: الميسر في غريب القرآن الكريم. التفسير: التفسير الميسر، إعداد نخبة من العلماء. والكتابان من إصدار المجمع نفسه. التلاوة: الشيخ محمود خليل الحصري، من موقع EveryAyah. هذا التطبيق عمل مستقل وليس من إصدار المجمع.</p></section></div>`;
   const root = $('.settings', view);
   const sample = () => { $('#s-big').style.fontSize = `${S.settings.big}px`; T.applyFont(); }; sample();
   root.oninput = (e) => {
@@ -369,7 +370,7 @@ function route() {
   }
   const key = ['m', 'i', 's'].includes(name) ? name : 'home';
   for (const a of $$('[data-nav]')) { if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-  document.body.dataset.view = key;
+  document.body.dataset.view = key; theme.apply();
   view.hidden = key === 'm';
   if (key === 'm') { R.enter(over); over = false; delete document.body.dataset.over; shown = key; return; }
   over = key === 'i' && (over || shown === 'm');
@@ -405,7 +406,7 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEven
 
 async function start() {
   theme.apply(); T.applyFont();
-  try { await K.load(); } catch {
+  try { await Promise.all([K.load(), G.init(p => R.redraw(p))]); } catch {
     view.innerHTML = '<div class="fail"><h1>لم يُحمّل المصحف</h1><p>تحقق من اتصالك بالإنترنت ثم أعد المحاولة. بعد أول تحميل يعمل التطبيق دون إنترنت.</p><button class="btn" type="button" id="retry">إعادة المحاولة</button></div>';
     $('#retry').onclick = () => location.reload(); return;
   }
