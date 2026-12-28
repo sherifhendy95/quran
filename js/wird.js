@@ -13,11 +13,12 @@ export function daysBetween(a, b) {
   return Math.round((t(b) - t(a)) / 864e5);
 }
 
-// plan: { mode: 'days', days } أو { mode: 'pages', pages }
+// plan: { mode: 'days', days } أو { mode: 'days', days, from, to } بتاريخين أو { mode: 'pages', pages }
+export const datesPlan = (from, to) => ({ mode: 'days', days: daysBetween(from, to) + 1, from, to });
 export function newKhatma(plan, startPage, today) {
   const read = {};
   for (let p = 1; p < startPage; p++) read[p] = '0'; // قُرئت قبل استخدام التطبيق
-  return { plan, start: today, startPage, read };
+  return { plan, start: plan.from ?? today, startPage, read };
 }
 
 // ورد اليوم N صفحة: كل ما قُرئ اليوم من الختمة في أي موضع، ثم أول الصفحات الباقية حتى يكتمل العدد.
@@ -30,7 +31,7 @@ export function wirdFor(khatma, today) {
   }
   let target, daysLeft = null;
   if (plan.mode === 'days') {
-    daysLeft = plan.days - daysBetween(start, today);
+    daysLeft = plan.days - Math.max(0, daysBetween(start, today));
     target = daysLeft >= 1 ? Math.ceil(open.length / daysLeft) : Math.ceil((TOTAL - startPage + 1) / plan.days);
   } else target = plan.pages;
   const todo = left.slice(0, Math.max(0, target - done.length));
@@ -38,8 +39,9 @@ export function wirdFor(khatma, today) {
   const readCount = Object.keys(read).length;
   const remaining = TOTAL - readCount;
   // الموعد المتوقع: ما يبقى بعد إتمام ورد اليوم مقسومًا على معدل اليوم
-  const finish = addDays(today, target ? Math.ceil((open.length - pages.length) / target) : 0);
-  return { pages, done, todo, next: todo[0] ?? null, target, daysLeft, open: open.length, readCount, remaining, finish, complete: pages.length > 0 && !todo.length, khatmaDone: remaining === 0 };
+  const early = today < start; // ختمة محددة بتاريخ لم يحن بعد
+  const finish = addDays(early ? start : today, target ? Math.ceil((open.length - pages.length) / target) : 0);
+  return { pages, done, todo, next: todo[0] ?? null, early, target, daysLeft, open: open.length, readCount, remaining, finish, complete: pages.length > 0 && !todo.length, khatmaDone: remaining === 0 };
 }
 
 // صفحات متصلة تُجمع: [1, 2, 3, 7] تصبح [[1, 3], [7, 7]]

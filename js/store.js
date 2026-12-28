@@ -59,7 +59,7 @@ function moveTo(k, page) {
 }
 export function reached(k = S.khatma) { let p = 0; while (k.read[p + 1] !== undefined) p++; return p; }
 export function setReached(page) { moveTo(S.khatma, page); syncDone(); save(); }
-const samePlan = (a, b) => a.mode === b.mode && a.days === b.days && a.pages === b.pages;
+const samePlan = (a, b) => a.mode === b.mode && a.days === b.days && a.pages === b.pages && a.from === b.from && a.to === b.to;
 // حفظ الخطة نفسها لا يعيد عدّ أيامها من اليوم
 export const planChanged = plan => !samePlan(plan, S.khatma.plan);
 // الورد الذي ستعطيه الخطة لو حُفظت، بحساب الصفحة الرئيسية نفسه
@@ -67,17 +67,18 @@ export function preview(plan, page) {
   if (!S.khatma) return wirdFor(newKhatma(plan, page, today()), today());
   const k = structuredClone(S.khatma);
   if (page !== reached(k)) moveTo(k, page);
-  if (planChanged(plan)) { k.plan = plan; k.start = today(); k.startPage = Math.min(604, reached(k) + 1); }
+  if (planChanged(plan)) { k.plan = plan; k.start = plan.from ?? today(); k.startPage = Math.min(604, reached(k) + 1); }
   return wirdFor(k, today());
 }
 export function changePlan(plan) {
-  // تغيير الخطة لا يمس الصفحات المقروءة، ويبدأ عدّ الأيام من اليوم
-  S.khatma.plan = plan; S.khatma.start = today(); S.khatma.planT = Date.now();
+  // تغيير الخطة لا يمس الصفحات المقروءة، ويبدأ عدّ الأيام من اليوم أو من تاريخ البداية المختار
+  S.khatma.plan = plan; S.khatma.start = plan.from ?? today(); S.khatma.planT = Date.now();
   let first = 1; while (first < 604 && S.khatma.read[first]) first++;
   S.khatma.startPage = first; syncDone(); save();
 }
 export function closeKhatma() {
-  S.finished.push({ start: S.khatma.first ?? S.khatma.start, end: today() });
+  const t = today(), start = S.khatma.first ?? S.khatma.start;
+  S.finished.push({ start: start < t ? start : t, end: t });
   cancelKhatma();
 }
 

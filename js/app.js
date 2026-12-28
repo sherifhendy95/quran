@@ -1,6 +1,6 @@
 import * as K from './quran.js';
 import { S, onChange, startKhatma, changePlan, planChanged, preview, reached, setReached, closeKhatma, cancelKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
-import { addDays, streak, outline, TOTAL } from './wird.js';
+import { addDays, datesPlan, streak, outline, TOTAL } from './wird.js';
 import { goalAyah, pendingStop } from './summary.js';
 import * as L from './link.js';
 import * as R from './reader.js';
@@ -67,12 +67,14 @@ function marksHTML() {
 }
 
 const rangesText = r => r.map(([a, b]) => (a === b ? `صفحة ${ar(a)}` : `صفحات ${ar(a)}–${ar(b)}`)).join('، ');
+const planName = p => (p.mode === 'pages' ? `${pagesN(p.pages)} كل يوم` : p.to ? `ختمة من ${dateText(p.from)} إلى ${dateText(p.to)}، ${daysN(p.days)}` : `ختمة في ${daysN(p.days)}`);
 // لماذا هذا العدد اليوم؟
 function planWhy(w) {
   const { plan } = S.khatma;
-  if (plan.mode === 'pages') return `خطتك ${pagesN(plan.pages)} كل يوم.`;
-  if (w.daysLeft < 1) return `انتهت مدة خطتك (ختمة في ${daysN(plan.days)})، وبقي ${pagesN(w.remaining)}.`;
-  return `خطتك ختمة في ${daysN(plan.days)} (اليوم ${ar(plan.days - w.daysLeft + 1)} منها). الباقي ${pagesN(w.open)} على ${daysN(w.daysLeft)}، أي ${pagesN(w.target)} في اليوم.`;
+  if (plan.mode === 'pages') return `خطتك ${planName(plan)}.`;
+  if (w.daysLeft < 1) return `انتهت مدة خطتك (${planName(plan)})، وبقي ${pagesN(w.remaining)}.`;
+  if (w.early) return `خطتك ${planName(plan)}. الباقي ${pagesN(w.open)}، أي ${pagesN(w.target)} في اليوم. وما تقرؤه قبل البداية يُحسب من الختمة.`;
+  return `خطتك ${planName(plan)} (اليوم ${ar(plan.days - w.daysLeft + 1)} منها). الباقي ${pagesN(w.open)} على ${daysN(w.daysLeft)}، أي ${pagesN(w.target)} في اليوم.`;
 }
 const spanRow = (word, p, a) => `<li><button type="button" class="row" data-ayah="${a}"><span class="w">${word}</span><b>صفحة ${ar(p)}</b><span class="meta"><span class="q">سُورَةُ ${K.Q.surahs[K.surahOf(a)].name}</span>، الآية ${ar(K.numberOf(a))}</span></button></li>`;
 function wirdHTML(w) {
@@ -80,7 +82,7 @@ function wirdHTML(w) {
   const left = w.pages.length - w.done.length;
   const here = pendingStop(), goal = goalAyah(w), { span, skip, apart } = outline(w, S.khatma);
   return `<section class="wird${w.complete ? ' done' : ''}">
-    <h2>${w.complete ? 'أتممت ورد اليوم' : 'ورد اليوم'}</h2>
+    <h2>${w.complete ? 'أتممت ورد اليوم' : w.early ? `تبدأ ختمتك يوم ${dateText(S.khatma.start)}` : 'ورد اليوم'}</h2>
     <p>${w.complete ? `${pagesN(w.pages.length)}، تقبّل الله منك` : w.done.length ? `${pagesN(w.pages.length)}، بقي منها ${ar(left)}` : pagesN(w.pages.length)}</p>
     ${apart.length ? `<p class="gaps">قرأت منه اليوم ${rangesText(apart)}${span.length ? '، والباقي:' : '.'}</p>` : ''}
     ${span.length ? `<ul class="rows span">${spanRow('من', span[0], K.ayahOnPage(span[0]))}${spanRow('إلى', span.at(-1), K.lastAyahOn(span.at(-1)))}</ul>` : ''}
@@ -125,12 +127,16 @@ function daysHTML() {
 
 /* نموذج الخطة، في الصفحة الرئيسية وفي نافذة التعديل */
 function planForm(edit) {
-  const p = S.khatma?.plan ?? { mode: 'days', days: 30 };
+  const p = S.khatma?.plan ?? { mode: 'days', days: 30 }, m = p.to ? 'dates' : p.mode;
+  const from = p.from || (p.mode === 'days' && S.khatma?.start) || today(), to = p.to ?? addDays(from, (p.days ?? 30) - 1);
   return `<form class="plan" id="plan"><h2>${edit ? 'خطة الورد' : 'اجعل لك وردًا يوميًا'}</h2>
     <fieldset><legend>كيف تحسب وردك؟</legend>
-      <label><input type="radio" name="mode" value="days"${p.mode === 'days' ? ' checked' : ''}> أختم في عدد أيام</label>
-      <label><input type="radio" name="mode" value="pages"${p.mode === 'pages' ? ' checked' : ''}> عدد صفحات كل يوم</label></fieldset>
+      <label><input type="radio" name="mode" value="days"${m === 'days' ? ' checked' : ''}> أختم في عدد أيام</label>
+      <label><input type="radio" name="mode" value="dates"${m === 'dates' ? ' checked' : ''}> أختم من تاريخ إلى تاريخ</label>
+      <label><input type="radio" name="mode" value="pages"${m === 'pages' ? ' checked' : ''}> عدد صفحات كل يوم</label></fieldset>
     <div class="quick" id="p-quick"></div>
+    <label class="num"><span>من تاريخ</span><input id="p-from" type="date" required value="${from}"></label>
+    <label class="num"><span>إلى تاريخ</span><input id="p-to" type="date" required value="${to}"></label>
     <label class="num"><span id="p-label"></span><input id="p-n" type="number" inputmode="numeric" min="1" max="604" required value="${p.days ?? p.pages}"></label>
     ${edit ? '' : '<label class="num"><span>أبدأ من صفحة</span><input id="p-start" type="number" inputmode="numeric" min="1" max="604" required value="1"></label>'}
     ${edit ? `<label class="num"><span>قرأت في هذه الختمة حتى صفحة</span><input id="p-reached" type="number" inputmode="numeric" min="0" max="603" required value="${reached()}"></label>` : ''}
@@ -145,25 +151,32 @@ function editPlan() {
 }
 function bindPlan(scope, done) {
   const f = $('#plan', scope); if (!f) return;
-  const n = $('#p-n', f), start = $('#p-start', f), at = $('#p-reached', f), was = at ? +at.value : 0;
+  const n = $('#p-n', f), start = $('#p-start', f), at = $('#p-reached', f), was = at ? +at.value : 0, from = $('#p-from', f), to = $('#p-to', f);
   const mode = () => f.mode.value;
-  const plan = () => (mode() === 'days' ? { mode: 'days', days: +n.value } : { mode: 'pages', pages: +n.value });
+  const plan = () => (mode() === 'dates' ? datesPlan(from.value, to.value) : mode() === 'days' ? { mode: 'days', days: +n.value } : { mode: 'pages', pages: +n.value });
   const hint = () => {
     const out = $('#p-hint', f); out.textContent = '';
+    if (mode() === 'dates' && from.value) { // من يوم واحد إلى ٦٠٤ أيام، ولا تنتهي قبل اليوم
+      to.min = from.value > today() ? from.value : today(); to.max = addDays(from.value, TOTAL - 1);
+      if (to.value && to.value < to.min) out.textContent = to.value < from.value ? 'اجعل تاريخ النهاية بعد تاريخ البداية.' : 'اجعل تاريخ النهاية اليوم أو بعده.';
+      else if (to.value > to.max) out.textContent = `أطول مدة ${daysN(TOTAL)}، صفحة كل يوم. قرّب تاريخ النهاية.`;
+    }
     if (!f.checkValidity()) return;
     const w = preview(plan(), +(at ?? start).value);
     if (!w.pages.length) return;
-    out.innerHTML = `<b>وردك اليومي ${pagesN(w.target)}</b><span>${mode() === 'days' && w.daysLeft >= 1 ? `${pagesN(w.open)} على ${daysN(w.daysLeft)}. ` : ''}تختم يوم ${dateText(w.finish)}.${mode() === 'days' ? ' إن فاتك يوم أعاد التطبيق الحساب على الأيام الباقية.' : ''}</span>`;
+    out.innerHTML = `<b>${mode() === 'dates' ? `المدة ${daysN(plan().days)}${w.daysLeft < plan().days ? `، بقي منها ${ar(w.daysLeft)}` : ''}<br>` : ''}وردك اليومي ${pagesN(w.target)}</b><span>${mode() !== 'pages' && w.daysLeft >= 1 ? `${pagesN(w.open)} على ${daysN(w.daysLeft)}. ` : ''}تختم يوم ${dateText(w.finish)}.${mode() !== 'pages' ? ' إن فاتك يوم أعاد التطبيق الحساب على الأيام الباقية.' : ''}</span>`;
   };
   const paint = (reset) => {
-    const d = mode() === 'days', opts = d ? [7, 15, 30, 60, 90] : [2, 4, 5, 10, 20];
+    const d = mode() === 'days', dates = mode() === 'dates', opts = d ? [7, 15, 30, 60, 90] : [2, 4, 5, 10, 20];
     $('#p-label', f).textContent = d ? 'عدد الأيام' : 'صفحات كل يوم';
+    for (const [x, on] of [[from, dates], [to, dates], [n, !dates]]) { x.disabled = !on; x.closest('label').hidden = !on; }
+    $('#p-quick', f).hidden = dates;
     if (reset) n.value = d ? 30 : 10;
     $('#p-quick', f).innerHTML = opts.map(o => `<button type="button" data-n="${o}" aria-pressed="${+n.value === o}">${d ? daysN(o) : pagesN(o)}</button>`).join('');
     hint();
   };
   f.onchange = e => paint(e.target.name === 'mode');
-  f.oninput = (e) => { if (e.target.type === 'number') { hint(); for (const b of $$('[data-n]', f)) b.setAttribute('aria-pressed', b.dataset.n === n.value); } };
+  f.oninput = (e) => { if (e.target.type === 'date') hint(); if (e.target.type === 'number') { hint(); for (const b of $$('[data-n]', f)) b.setAttribute('aria-pressed', b.dataset.n === n.value); } };
   $('#p-quick', f).onclick = (e) => { const b = e.target.closest('[data-n]'); if (b) { n.value = b.dataset.n; paint(); } };
   f.onsubmit = (e) => { e.preventDefault(); if (at && +at.value !== was) setReached(+at.value); done(plan(), start && +start.value); };
   paint();
@@ -251,7 +264,7 @@ async function settings() {
     <section><h2>الورد والمتابعة</h2>
       <div class="opt"><span>متى تُحسب الصفحة مقروءة؟</span>${choice('count', [['turn', 'عند صفحها'], ['manual', 'يدويًا']])}</div>
       <p class="muted">الصفحة التي تقف عليها لا تُحسب حتى تنتقل منها إلى التالية. ويمكنك دائمًا وضع علامة القراءة أو إزالتها من شريط الأدوات.</p>
-      ${w ? `<div class="opt"><span>الخطة: ${S.khatma.plan.mode === 'days' ? `ختمة في ${daysN(S.khatma.plan.days)}` : `${pagesN(S.khatma.plan.pages)} كل يوم`}</span><button class="btn quiet" type="button" id="s-plan">عدّل الخطة</button></div>
+      ${w ? `<div class="opt"><span>الخطة: ${planName(S.khatma.plan)}</span><button class="btn quiet" type="button" id="s-plan">عدّل الخطة</button></div>
       <div class="opt"><span>إلغاء الختمة الحالية</span><button class="btn quiet danger" type="button" id="s-reset">ألغِ الختمة</button></div>` : '<div class="opt"><span>لم تبدأ ختمة بعد</span><a class="btn quiet" href="#/">أنشئ وردًا</a></div>'}
       <div class="opt"><label for="s-time">تذكير يومي عبر تقويم جهازك</label><span class="pair"><input type="time" id="s-time" value="${s.reminder}"><button class="btn quiet" type="button" id="s-ics">أضف للتقويم</button></span></div></section>
     <section><h2>الاستخدام دون إنترنت</h2>

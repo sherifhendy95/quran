@@ -53,6 +53,13 @@ for (let p = 101; p <= 600; p++) k.read[p] = D;
 w = W.wirdFor(k, day(1)); assert.deepEqual(w.pages, [601, 602, 603, 604]);
 // عدد صفحات اليوم يُحسب من عدد الأيام وحده
 for (const [days, n] of [[7, 87], [10, 61], [15, 41], [20, 31], [30, 21], [60, 11], [90, 7], [604, 1]]) assert.equal(W.wirdFor(W.newKhatma({ mode: 'days', days }, 1, D), D).target, n);
+// من تاريخ إلى تاريخ: الطرفان محسوبان، وقبل البداية يبقى الورد كما سيكون في أول يوم
+const dp = W.datesPlan(D, day(14)); assert.equal(dp.days, 15); assert.equal(W.datesPlan(D, D).days, 1);
+k = W.newKhatma(dp, 1, day(-10)); assert.equal(k.start, D);
+w = W.wirdFor(k, day(-10)); assert.deepEqual([w.early, w.target, w.daysLeft, w.finish], [true, 41, 15, day(14)]);
+w = W.wirdFor(k, D); assert.deepEqual([w.early, w.target, w.finish], [false, 41, day(14)]);
+w = W.wirdFor(k, day(14)); assert.deepEqual([w.daysLeft, w.target], [1, 604]);
+k = W.newKhatma(W.datesPlan(day(-5), day(14)), 1, D); assert.equal(W.wirdFor(k, D).target, 41); // بداية ماضية: الباقي من اليوم
 // ما يُقرأ اليوم في أي موضع يُحسب من ورد اليوم، والعدد لا يتغير أثناء اليوم
 k = W.newKhatma({ mode: 'days', days: 30 }, 1, D);
 for (let p = 49; p <= 58; p++) k.read[p] = D;

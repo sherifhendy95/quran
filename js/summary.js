@@ -37,7 +37,7 @@ export function rows(now = new Date()) {
     add(`الورد يوم ${addDays(t, 1)} إن لم يقرأ المزيد`, span(wirdFor(S.khatma, addDays(t, 1))));
     add('الختمة', `قرأ ${w.readCount} من ${TOTAL} صفحة (${Math.floor(w.readCount / TOTAL * 100)}%)`);
     add('الختم المتوقع', w.finish);
-    add('خطة الورد', S.khatma.plan.mode === 'days' ? `ختمة في ${S.khatma.plan.days} يومًا` : `${S.khatma.plan.pages} صفحات كل يوم`);
+    add('خطة الورد', S.khatma.plan.mode === 'days' ? `ختمة في ${S.khatma.plan.days} يومًا${S.khatma.plan.to ? `، من ${S.khatma.plan.from} إلى ${S.khatma.plan.to}` : ''}` : `${S.khatma.plan.pages} صفحات كل يوم`);
   } else add('الختمة', 'لا توجد ختمة حاليًا');
   add('أيام متتالية أتم فيها الورد', streak(S.log, t));
   const marks = [...S.pageMarks.map(m => ({ a: K.ayahOnPage(m.p), t: m.t })), ...S.marks].sort((x, y) => y.t - x.t).slice(0, 10);
