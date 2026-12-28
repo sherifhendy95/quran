@@ -1,4 +1,4 @@
-// عارض المصحف: صفحات كتاب، تقليب ورقي يتبع الإصبع، وعدّ القراءة
+// عارض المصحف: صفحات كتاب، ورقة تنثني مع الإصبع، وعدّ القراءة
 import * as K from './quran.js';
 import { S, set, isRead, markRead, unmarkRead, setPos, wird, isPageMarked, togglePageMark, isStop } from './store.js';
 import { $, $$, esc, toast, theme } from './ui.js';
@@ -79,7 +79,7 @@ function leafHTML(p) {
   const sheets = 1 + Math.round(5 * (right ? p : TOTAL_PAGES - p) / TOTAL_PAGES);
   return `<section class="leaf ${right ? 'r' : 'l'}" style="--n:${sheets}">
     <header>${right ? mark + name + juz : name + juz + mark}</header>${textHTML(p)}
-    <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-index="surahs" aria-label="صفحة ${ar(p)}، افتح الفهرس"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button><button class="ltools" type="button" aria-label="إظهار الأدوات" title="إظهار الأدوات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></footer><i class="sh"></i></section>`;
+    <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-index="surahs" aria-label="صفحة ${ar(p)}، افتح الفهرس"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button><button class="ltools" type="button" aria-label="إظهار الأدوات" title="إظهار الأدوات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></footer></section>`;
 }
 
 function slide(i) {
@@ -114,7 +114,7 @@ function layout() {
   if (!active) return;
   const w = box.clientWidth, h = box.clientHeight;
   if (!w || !h) return;
-  finish();
+  finish(); for (const f of folds.values()) f.el.remove(); folds.clear();
   big = S.settings.view === 'big';
   const roomy = w >= 700 && h >= 600, probe = getComputedStyle($('#probe'));
   // الشريط المتخفي يظهر فوق ذيل الصفحة دون تغيير مقاسها، والثابت يحل محل الذيل
@@ -132,89 +132,106 @@ function layout() {
   else lh = Math.min(free / 15, fs * 2.15);
   // ما زاد من عرض الشاشة يوزَّع بين الكلمات بدل أن يبقى هامشًا
   const pem = Math.max(PAGE_EM, Math.min(17.4, ((spread ? w / 2 : w) - side * 2) / fs));
-  const css = { '--pem': pem.toFixed(3), '--fs': `${(big ? S.settings.big : fs).toFixed(3)}px`, '--lh': `${lh.toFixed(3)}px`, '--side': `${side}px`, '--head': `${head}px`, '--foot': `${foot}px`, '--bw': `${Math.min(720, (spread ? w / 2 : w) - side * 2)}px` };
-  for (const k in css) root.style.setProperty(k, css[k]);
+  const vars = { '--pem': pem.toFixed(3), '--fs': `${(big ? S.settings.big : fs).toFixed(3)}px`, '--lh': `${lh.toFixed(3)}px`, '--side': `${side}px`, '--head': `${head}px`, '--foot': `${foot}px`, '--bw': `${Math.min(720, (spread ? w / 2 : w) - side * 2)}px` };
+  for (const k in vars) root.style.setProperty(k, vars[k]);
   root.classList.toggle('big', big); root.classList.toggle('two', spread);
   const key = `${spread}|${big}`;
-  if (laid !== key) { laid = key; box.replaceChildren(); slides = new Map(); backs = new Map(); }
+  if (laid !== key) { laid = key; box.replaceChildren(); slides = new Map(); folds = new Map(); }
   count = spread ? TOTAL_PAGES / 2 : TOTAL_PAGES;
   cur = slideOf(page);
   window_(cur); chrome();
 }
 
 /* ---------- التقليب ---------- */
-// صفحتان: ورقة واحدة تدور حول الكعب، وجهها صفحة العرض الحالي وظهرها صفحة العرض المجاور، والباقي ثابت.
-// صفحة واحدة: الصفحة تنزلق مع الإصبع، وما تحتها يلحق بها ببطء.
-// الأجزاء كلها طبقات مرسومة سلفًا، تتغير حركتها وشفافيتها فقط، ويكملها المتصفح عند الإفلات
-let flip = null, backs = new Map(), prepTimer;
-const shades = ['a', 'b'].map((k) => { const e = document.createElement('i'); e.className = `cast ${k}`; return e; });
-const turnY = deg => `perspective(3200px) rotateY(${deg.toFixed(3)}deg)`;
+// الورقة تنثني من حيث أمسكها الإصبع، وحافتها تلازمه. الصفحة الحالية تبقى مكانها، ويُرسم فوقها:
+// cn الصفحة التي تنكشف، وcf ظهر الورقة المنثني، وبينهما ظل الانثناء.
+// القص بإطارات تدور مع خط الثني، فلا يتغير أثناء الحركة إلا transform وopacity، ولا يُعاد رسم النص.
+let flip = null, folds = new Map(), prepTimer;
+const css = m => `matrix(${m.map(v => +v.toFixed(5)).join(',')})`;
+const mul = ([a, b, c, d, e, f], [g, h, i, j, k, l]) => [a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f];
+const inv = ([a, b, c, d, e, f]) => [d, -b, -c, a, c * f - d * e, b * e - a * f]; // دوران وإزاحة فقط
+const smooth = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
-// ظهر الورقة نسخة من صفحة العرض المجاور، تُجهّز مسبقًا تحت العرض الحالي
-function backOf(dir) {
+// طبقات التقليب إلى كل جهة تُجهّز مسبقًا تحت العرض الحالي
+function foldTo(dir) {
   const i = cur + dir;
-  if (!spread || i < 0 || i >= count) return null;
+  if (i < 0 || i >= count) return null;
   const key = `${i}|${dir}`;
-  let el = backs.get(key);
-  if (!el) {
-    el = document.createElement('div');
-    el.className = `back ${dir > 0 ? 'r' : 'l'}`; el.inert = true; el.setAttribute('aria-hidden', 'true');
-    el.append($('.scroll', slide(i)).children[dir > 0 ? 0 : 1].cloneNode(true));
-    backs.set(key, el); box.append(el);
+  let f = folds.get(key);
+  if (!f) {
+    const el = document.createElement('div'), leaf = n => $('.scroll', slide(i)).children[n].cloneNode(true);
+    el.className = 'fold'; el.inert = true; el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = '<div class="cut cn"><div class="in"><div class="sheetp"></div></div></div><i class="crease"></i><div class="cut cf"><div class="in"><div class="sheetp verso"></div></div></div>';
+    const [cn, crease, cf] = el.children, page = $('.sheetp', cn), verso = $('.sheetp', cf), shine = document.createElement('i');
+    // في الصفحتين: ظهر الورقة هو الصفحة المجاورة، وموضعه حيث ستستقر. وفي الصفحة الواحدة ظهرها ورق خالٍ
+    if (spread) { page.dataset.at = dir > 0 ? 'l' : 'r'; verso.dataset.at = dir > 0 ? 'r' : 'l'; page.append(leaf(dir > 0 ? 1 : 0)); verso.append(leaf(dir > 0 ? 0 : 1)); } else { page.dataset.at = 'all'; verso.dataset.at = 'off'; page.append(leaf(0)); }
+    shine.className = 'shine'; verso.append(shine);
+    el.style.setProperty('--w', `${box.clientWidth}px`); el.style.setProperty('--h', `${box.clientHeight}px`);
+    f = { el, cn, crease, cf, shine, inN: cn.firstChild, inF: cf.firstChild };
+    folds.set(key, f); box.append(el);
   }
-  return el;
+  return f;
 }
 function prepare() {
-  const keep = new Set([1, -1].map(d => backOf(d)));
-  for (const [k, el] of backs) if (!keep.has(el)) { el.remove(); backs.delete(k); }
+  const keep = new Set([1, -1].map(foldTo));
+  for (const [k, f] of folds) if (!keep.has(f)) { f.el.remove(); folds.delete(k); }
 }
-function begin(dir) {
+// y: ارتفاع موضع الإمساك
+function begin(dir, y) {
   const to = cur + dir;
   if (flip || to < 0 || to >= count) return null;
-  const from = slide(cur), next = slide(to), W = box.clientWidth, top = spread || dir > 0 ? from : next, under = top === from ? next : from;
-  for (const [, el] of slides) el.classList.remove('up', 'under');
-  top.classList.add('up', 'moving'); under.classList.add('under');
-  box.append(...shades);
-  const [a, b] = shades, parts = [];
-  if (spread) {
-    const scroll = $('.scroll', from), front = scroll.children[dir > 0 ? 1 : 0], back = backOf(dir), side = dir > 0 ? '100%' : '0%';
-    front.classList.add('front'); back.classList.add('lift');
-    front.style.transformOrigin = `${side} ${scroll.scrollTop + box.clientHeight / 2}px`;
-    // a ظل الورقة على الصفحة التي تنكشف، وb ظلها على الصفحة التي تنزل عليها
-    a.dataset.half = dir > 0 ? 'l' : 'r'; b.dataset.half = dir > 0 ? 'r' : 'l';
-    parts.push([front, p => ({ transform: turnY(dir * 180 * p) })], [back, p => ({ transform: turnY(dir * (180 * p - 180)) })],
-      [$('.sh', front), p => ({ opacity: Math.min(1, p * 2) })], [$('.sh', back), p => ({ opacity: Math.min(1, 2 - p * 2) })],
-      [a, p => ({ opacity: Math.max(0, 1 - p * 2) * Math.min(1, p * 12) })], [b, p => ({ opacity: Math.max(0, p * 2 - 1) * Math.min(1, (1 - p) * 6) })]);
-  } else {
-    a.dataset.half = 'all'; b.dataset.half = 'none';
-    const q = p => (dir > 0 ? p : 1 - p);
-    parts.push([top, p => ({ transform: `translate3d(${(100 * q(p)).toFixed(3)}%,0,0)` })], [under, p => ({ transform: `translate3d(${(-22 * (1 - q(p))).toFixed(3)}%,0,0)` })], [a, p => ({ opacity: 1 - q(p) })]);
-  }
-  flip = { dir, to, top, under, W, H: W / 2, parts, p: 0, goal: null, runs: [] };
-  draw(0);
+  const el = foldTo(dir), W = box.clientWidth, H = box.clientHeight, L = spread ? W / 2 : W;
+  const back = !spread && dir < 0; // الصفحة السابقة تعود من جهة الكعب فوق الحالية
+  flip = { ...el, dir, to, W, H, L, back, S: L, s: spread ? dir : 1, y0: y, y, u: back ? -L : L, goal: null, raf: 0, timer: 0 };
+  el.el.style.setProperty('--d', `${W + H}px`); el.el.classList.add('moving'); root.classList.add('turning');
+  draw(flip.u, y);
   return flip;
 }
-function draw(p) { flip.p = p; for (const [el, f] of flip.parts) Object.assign(el.style, f(p)); }
-// حافة الورقة تلازم الإصبع: موضعها على العرض جيب تمام زاوية الدوران
-const progress = (f, d) => (spread ? Math.acos(1 - Math.max(0, Math.min(2 * f.H, d)) / f.H) / Math.PI : Math.max(0, Math.min(1, d / f.W)));
+// u: بُعد حافة الورقة عن الكعب، من L وهي مبسوطة إلى ‎-L وقد انقلبت. وy ارتفاع الإصبع
+function draw(u, y) {
+  const f = flip, { L, H, S, s } = f;
+  f.u = u = Math.max(-L, Math.min(L, u)); f.y = y;
+  const t = (L - u) / (2 * L), mid = (u + L) / 2;
+  // الإمساك من أسفل يثني الركن السفلي أولًا، ومن أعلى الركن العلوي، وحركة الإصبع رأسيًا تزيد الميل أو تنقصه
+  const lean = (.46 * (2 * f.y0 / H - 1) + .9 * (f.y0 - y) / H) * Math.sin(Math.PI * t) ** .8;
+  // خط الثني لا يتجاوز الكعب، فالورقة مثبتة فيه
+  const tan = Math.max(-mid / Math.max(1, y), Math.min(mid / Math.max(1, H - y), Math.tan(Math.max(-.7, Math.min(.7, lean)))));
+  const cos = 1 / Math.hypot(1, tan), nx = -s * cos, ny = tan * cos, mx = S - s * mid, my = y + (L - u) / 2 * tan;
+  const out = [nx, ny, -ny, nx, mx, my], keep = [-nx, -ny, ny, -nx, mx, my]; // إطاران على خط الثني: خارجه، وجهة الكعب
+  const k = 2 * nx * nx - 1, m = 2 * nx * ny, dot = 2 * (mx * nx + my * ny);
+  const turned = [k, m, -m, k, -k * 2 * S + dot * nx, -m * 2 * S + dot * ny]; // انعكاس حول الكعب ثم حول خط الثني
+  const cn = f.back ? keep : out;
+  f.cn.style.transform = css(cn); f.inN.style.transform = css(inv(cn));
+  const edge = mul(keep, [1, 0, 0, 1, -1, 0]); // بكسل فوق خط الثني حتى لا يظهر بينهما خط فاتح
+  f.cf.style.transform = css(edge); f.inF.style.transform = css(mul(inv(edge), turned));
+  const roll = Math.min(1, .25 + 1.5 * Math.min(t, 1 - t)), on = Math.min(1, t * 9), off = Math.min(1, (1 - t) * 7);
+  const left = spread ? (f.dir > 0 ? S : 0) : S;
+  f.shine.style.transform = css(mul([1, 0, 0, 1, -left, 0], mul(inv(turned), mul(edge, [roll, 0, 0, 1, 0, 0]))));
+  f.shine.style.opacity = off;
+  f.crease.style.transform = css(mul(out, [roll, 0, 0, 1, 0, 0])); f.crease.style.opacity = on * off;
+}
 function clear() {
   const f = flip; if (!f) return;
-  clearTimeout(f.timer); flip = null;
-  for (const r of f.runs) r.cancel();
-  for (const [el] of f.parts) el.style.transform = el.style.opacity = el.style.transformOrigin = '';
-  for (const e of $$('.front', box)) e.classList.remove('front');
-  for (const [, el] of backs) el.classList.remove('lift');
-  shades.forEach(e => e.remove());
-  for (const [k, el] of slides) { el.classList.remove('under', 'moving'); el.classList.toggle('up', k === cur); }
+  cancelAnimationFrame(f.raf); clearTimeout(f.timer); flip = null;
+  f.el.classList.remove('moving'); root.classList.remove('turning');
+  for (const e of [f.cn, f.inN, f.cf, f.inF, f.shine, f.crease]) e.style.transform = e.style.opacity = '';
 }
+// يكمل الحركة بعد الإفلات أو النقر. النقر يبدأ بهدوء وينتهي بهدوء، والإفلات يكمل سرعة الإصبع
 function glide(goal, v = null) {
-  const f = flip, from = f.p, full = spread ? 900 : 560, STEPS = 24;
-  const ms = Math.round(Math.max(240, full * Math.abs(goal - from) / (1 + Math.min(2, Math.abs(v ?? 0)) * .2)));
-  // النقر يبدأ بهدوء وينتهي بهدوء، والإفلات يكمل سرعة الإصبع
-  const easing = v === null ? 'cubic-bezier(.42,.05,.3,1)' : 'cubic-bezier(.25,.5,.35,1)';
+  const f = flip, u0 = f.u, y0 = f.y, u1 = (goal === 1) === f.back ? f.L : -f.L, far = Math.abs(u1 - u0) / (2 * f.L);
+  const ms = Math.max(260, (spread ? 950 : 800) * (v === null ? far : far ** .7) / (1 + Math.min(2, Math.abs(v ?? 0)) * .25));
+  let start = null;
   f.goal = goal;
-  f.runs = f.parts.map(([el, at]) => el.animate(Array.from({ length: STEPS + 1 }, (_, i) => at(from + (goal - from) * i / STEPS)), { duration: ms, easing, fill: 'forwards' }));
-  f.timer = setTimeout(finish, ms + 12);
+  const tick = (now) => {
+    if (flip !== f) return;
+    start ??= now;
+    const x = Math.min(1, (now - start) / ms), e = v === null ? smooth(x) : 1 - (1 - x) ** 2.6;
+    if (x === 1) { finish(); return; }
+    draw(u0 + (u1 - u0) * e, v === null ? y0 - f.H * .1 * Math.sin(Math.PI * e) : y0);
+    f.raf = requestAnimationFrame(tick);
+  };
+  f.raf = requestAnimationFrame(tick);
+  f.timer = setTimeout(finish, ms + 500); // إن توقف الرسم لأن الصفحة في الخلفية
 }
 // ينهي أي تقليب جارٍ فورًا، قبل تقليب جديد أو تغيير مقاس
 function finish() { const f = flip; if (!f) return; const done = f.goal === 1, to = f.to; clear(); if (done) settle(to); }
@@ -223,7 +240,14 @@ function turnTo(i) {
   finish();
   if (i === cur || i < 0 || i >= count) return;
   if (calm() || Math.abs(i - cur) !== 1) { settle(i); return; }
-  begin(i - cur); glide(1);
+  begin(i - cur, box.clientHeight * .82); glide(1);
+}
+// الإمساك من وسط الصفحة: الحافة تلحق بالإصبع مع أول السحب ثم تلازمه
+function follow(e) {
+  const f = flip, r = drag.r, u = f.s * (f.S - (e.clientX - r.left)), rest = f.back ? -f.L : f.L;
+  const near = Math.max(50, Math.min(f.W * .3, Math.abs(rest - f.s * (f.S - (drag.x - r.left))) * .55));
+  const w = smooth((e.clientX - drag.x) * drag.dir / near);
+  draw(rest + (u - rest) * w, Math.max(0, Math.min(f.H, e.clientY - r.top)));
 }
 
 /* ---------- السحب ---------- */
@@ -243,12 +267,12 @@ box.addEventListener('pointermove', (e) => {
     finish();
     drag.on = true; swallow = true; drag.dir = dx > 0 ? 1 : -1; drag.x = e.clientX; // السحب لليمين يفتح الصفحة التالية
     try { box.setPointerCapture(e.pointerId); } catch { /* انتهى اللمس */ }
-    drag.flat = calm(); drag.f = drag.flat ? null : begin(drag.dir);
+    drag.r = box.getBoundingClientRect(); drag.flat = calm(); drag.f = drag.flat ? null : begin(drag.dir, e.clientY - drag.r.top);
     return;
   }
   const dt = Math.max(1, e.timeStamp - drag.lt);
   drag.v = .6 * ((e.clientX - drag.lx) / dt) + .4 * drag.v; drag.lx = e.clientX; drag.lt = e.timeStamp;
-  if (drag.f && drag.f === flip) draw(progress(flip, dx * drag.dir));
+  if (drag.f && drag.f === flip) follow(e);
 });
 const drop = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
