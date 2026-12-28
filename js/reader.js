@@ -1,6 +1,6 @@
 // عارض المصحف: صفحات كتاب، ورقة تنثني مع الإصبع، وعدّ القراءة
 import * as K from './quran.js';
-import * as G from './glyphs.js';
+import * as G from './pages.js';
 import { S, set, isRead, markRead, unmarkRead, setPos, wird, isPageMarked, togglePageMark, isStop } from './store.js';
 import { $, $$, esc, toast, theme } from './ui.js';
 
@@ -23,20 +23,15 @@ function headerHTML(s) {
   const { Q } = K;
   return `<div class="ln sura" role="heading" aria-level="2"><svg aria-hidden="true"><use href="#frame"/></svg><b>سُورَةُ ${Q.surahs[s].name}</b></div>`;
 }
-const basmalaHTML = s => (s === 0 || s === 8 ? '' : `<div class="ln bsm">${!big && G.ready(1) ? `<span class="g" role="img" aria-label="${K.basmala()}" style="font-family:${G.family(1)}">${G.basmala()}</span>` : `<span>${K.basmala()}</span>`}</div>`);
-// الصفحة برسم المصحف المطبوع، سطرًا بسطر
+const basmalaHTML = s => (s === 0 || s === 8 ? '' : `<div class="ln bsm"><span>${K.basmala()}</span></div>`);
+// الصفحة برسم المصحف المطبوع، سطرًا بسطر. مواضع الآيات فوق الرسم للضغط والتظليل
 function printedHTML(p) {
-  const { Q } = K, first = new Map(Q.surahFirst.map((a, s) => [Q.ayahs[a], s])), next = Q.pages[p];
-  let html = '';
-  for (const { word, fresh, parts, width } of G.rows(p, Q, w => K.floorIndex(Q.ayahs, w))) {
-    const s = fresh ? first.get(word) : undefined;
-    if (s !== undefined) html += (G.titleMoved(p) && word === Q.pages[p - 1] ? '' : headerHTML(s)) + basmalaHTML(s);
-    const text = parts.map(({ a, start, text: t, no }) => `<span class="a${isStop(a) ? ' stop' : ''}" data-a="${a}"${start ? ` tabindex="0" role="button" aria-label="${esc(`${K.ayahText(a)}. ${K.ayahRef(a)}`)}، عرض التفسير"` : ' aria-hidden="true"'}>${t}${no ? `<i>${no}</i>` : ''}</span>`).join('');
-    // عرض السطور المطبوعة متساوٍ، والفرق بينها أجزاء من المئة تُضبط هنا. وأواخر السور القصيرة في الوسط
-    html += `<div class="ln g${p < 3 || width < 14.9 ? ' mid"' : `" style="--k:${(G.LINE / width).toFixed(4)}"`}><span>${text}</span></div>`;
-  }
-  if (next !== undefined && G.titleMoved(p + 1)) html += headerHTML(first.get(next));
-  return `<article class="pg print${p < 3 ? ' open' : ''}" data-p="${p}" aria-label="صفحة ${ar(p)}" style="font-family:${G.family(p)}">${html}</article>`;
+  const { Q } = K, html = G.rows(p).map(({ surah, basmala, parts, art }) => {
+    if (surah !== undefined) return `<div class="ln sura" role="heading" aria-level="2" aria-label="سورة ${Q.surahs[surah].name}"><svg aria-hidden="true"><use href="#frame"/></svg>${art}</div>`;
+    if (basmala) return `<div class="ln" role="img" aria-label="${K.basmala()}">${art}</div>`;
+    return `<div class="ln">${parts.map(({ a, start, left, width }) => `<span class="a${isStop(a) ? ' stop' : ''}" data-a="${a}" style="left:${left}%;width:${width}%"${start ? ` tabindex="0" role="button" aria-label="${esc(`${K.ayahText(a)}. ${K.ayahRef(a)}`)}، عرض التفسير"` : ' aria-hidden="true"'}></span>`).join('')}${art}</div>`;
+  }).join('');
+  return `<article class="pg print${p < 3 ? ' open' : ''}" data-p="${p}" aria-label="صفحة ${ar(p)}">${html}</article>`;
 }
 
 function segments(from, to) {
@@ -99,17 +94,13 @@ function leafHTML(p) {
     <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-index="surahs" aria-label="صفحة ${ar(p)}، افتح الفهرس"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button></footer></section>`;
 }
 
-// وصل خط الصفحة أو طال انتظاره: تُرسم من جديد في مكانها، ولا تتبدل أثناء التقليب
+// وصل رسم الصفحة أو طال انتظاره: تُرسم من جديد في مكانها، ولا تتبدل أثناء التقليب
 let late = new Set();
 export function redraw(p) {
   if (!active || big) return;
   if (flip) { late.add(p); return; }
-  const list = p === 1 ? $$('.pg', box).filter(e => e.querySelector('.bsm') || e.dataset.p === '1') : $$(`.pg[data-p="${p}"]`, box);
-  for (const el of list) {
-    const now = el.classList.contains('print');
-    if (now === G.ready(+el.dataset.p) && (p !== 1 || !now) && !el.classList.contains('hold')) continue;
-    el.outerHTML = textHTML(+el.dataset.p);
-  }
+  const list = $$(`.pg[data-p="${p}"]`, box).filter(el => el.classList.contains('print') !== G.ready(p) || el.classList.contains('hold'));
+  for (const el of list) el.outerHTML = textHTML(p);
   if (list.length && selected !== null) for (const el of slides.values()) paint(el);
   if (list.length) paintStop();
 }
@@ -124,13 +115,13 @@ function slide(i) {
   }
   return el;
 }
-// خطوط ما حولنا، والأقرب أولًا. وما تعذّر تحميله يُعاد وحده، وما وصل والقارئ مغلق يُرسم الآن
+// رسم ما حولنا، والأقرب أولًا. وما تعذّر تحميله يُعاد وحده، وما وصل والقارئ مغلق يُرسم الآن
 let again;
 const near = i => [i, i + 1, i - 1, i + 2, i + 3, i - 2].filter(k => k >= 0 && k < count).flatMap(pagesOf);
-const ask = i => { G.trim(pagesOf(i)[0]); G.want([...pagesOf(i), 1, ...near(i)]); };
+const ask = i => { G.trim(pagesOf(i)[0]); G.want([...pagesOf(i), ...near(i)]); };
 function inkUp() {
   if (!active || big) return;
-  const list = near(cur).filter(p => !G.refused(p)); ask(cur);
+  const list = near(cur); ask(cur);
   for (const el of $$('.pg', box)) { const p = +el.dataset.p; if (el.classList.contains('print') !== G.ready(p)) redraw(p); }
   clearTimeout(again);
   if (list.some(p => !G.ready(p))) again = setTimeout(inkUp, G.pause(list));
@@ -177,7 +168,7 @@ function layout() {
   else lh = Math.min(free / 15, fs * 2.15);
   // ما زاد من عرض الشاشة يوزَّع بين الكلمات بدل أن يبقى هامشًا
   const pem = Math.max(PAGE_EM, Math.min(17.4, ((spread ? w / 2 : w) - side * 2) / fs));
-  const vars = { '--gfs': `${Math.min(((spread ? w / 2 : w) - side * 2) / (G.LINE + .1), lh / 1.55).toFixed(3)}px`, '--pem': pem.toFixed(3), '--fs': `${(big ? S.settings.big : fs).toFixed(3)}px`, '--lh': `${lh.toFixed(3)}px`, '--side': `${side}px`, '--head': `${head}px`, '--foot': `${foot}px`, '--bw': `${Math.min(720, (spread ? w / 2 : w) - side * 2)}px` };
+  const vars = { '--gw': `${Math.min((spread ? w / 2 : w) - side * 2, lh * G.WIDE / 33).toFixed(2)}px`, '--pem': pem.toFixed(3), '--fs': `${(big ? S.settings.big : fs).toFixed(3)}px`, '--lh': `${lh.toFixed(3)}px`, '--side': `${side}px`, '--head': `${head}px`, '--foot': `${foot}px`, '--bw': `${Math.min(720, (spread ? w / 2 : w) - side * 2)}px` };
   for (const k in vars) root.style.setProperty(k, vars[k]);
   root.classList.toggle('slim', head === 24); root.classList.toggle('big', big); root.classList.toggle('two', spread);
   const key = `${spread}|${big}`;

@@ -88,6 +88,23 @@ const G = json('data/words.json');
 assert.equal(G.length, 6236); assert.equal(G.filter(Boolean).length, 5072);
 assert.ok(G.every(l => l === 0 || l.every(([w, m]) => typeof w === 'string' && m.length > 1)));
 
+// صفحات المصحف المرسومة: كل آية تبدأ مرة واحدة وفي صفحتها، وكل سطر فيه رسم، وكل شكل مشترك موجود
+{
+  const { gunzipSync } = await import('node:zlib'), open = n => gunzipSync(fs.readFileSync(new URL(`../data/mushaf/${n}.bin`, import.meta.url))).toString();
+  const shapes = open('shapes').split('\n'), starts = [], titles = [];
+  for (let p = 1; p <= 604; p++) {
+    const [meta, ...rows] = open(p).split('\n'), lines = JSON.parse(meta), seen = new Set();
+    assert.equal(lines.length, p < 3 ? 8 : 15); assert.equal(rows.length, lines.length);
+    rows.forEach((r) => { assert.ok(r.split('|')[0].length > 50); for (const [, i] of r.matchAll(/#(\d+)/g)) assert.ok(shapes[i]); });
+    for (const l of lines) if (l[0] === -1) titles.push(l[1]); else if (l[0] !== -2) {
+      let x = Infinity;
+      for (const [a, start, left, right] of l) { assert.ok(left < right && right <= x); x = left; seen.add(a); if (start) { starts.push(a); assert.equal(K.pageOf(a), p); } }
+    }
+    assert.deepEqual([Math.min(...seen), Math.max(...seen)], [K.firstAyahOn(p), K.lastAyahOn(p)]);
+  }
+  assert.deepEqual(starts, Array.from({ length: 6236 }, (_, i) => i)); assert.deepEqual(titles, Array.from({ length: 114 }, (_, i) => i));
+}
+
 // الصفحات المتخطاة داخل الورد
 { const { skipped } = await import('../js/wird.js'); assert.deepEqual(skipped([5, 6, 9, 10, 12]), [[7, 8], [11, 11]]); assert.deepEqual(skipped([5]), []); }
 

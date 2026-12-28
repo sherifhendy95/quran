@@ -1,4 +1,4 @@
-import * as G from './glyphs.js';
+import * as G from './pages.js';
 import * as K from './quran.js';
 import { S, onChange, startKhatma, changePlan, planChanged, preview, reached, setReached, closeKhatma, cancelKhatma, wird, today, toggleMark, togglePageMark, set, exportJSON, importJSON, saveFailed } from './store.js';
 import { addDays, datesPlan, streak, outline, petals, TOTAL } from './wird.js';
@@ -280,13 +280,13 @@ async function settings() {
       <div class="opt"><label for="s-time">تذكير يومي عبر تقويم جهازك</label><span class="pair"><input type="time" id="s-time" value="${s.reminder}"><button class="btn quiet" type="button" id="s-ics">أضف للتقويم</button></span></div></section>
     <section><h2>الاستخدام دون إنترنت</h2>
       <p id="s-off" role="status">يُفحص…</p>
-      ${G.SAVING ? '<div id="s-all"></div>' : ''}
+      <div id="s-all"></div>
       ${standalone ? '<p class="muted">التطبيق مثبّت على هذا الجهاز.</p>' : installEvent ? '<button class="btn" type="button" id="s-install">ثبّت التطبيق</button>'
       : `<p class="muted">${ios ? 'للتثبيت على الآيفون: افتح الصفحة في Safari، اضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية».' : 'للتثبيت: افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».'}</p>`}</section>
     <section id="s-link"></section>
     <section><h2>نسخة احتياطية</h2><p class="muted">ختمتك وعلاماتك محفوظة على هذا الجهاز. احفظ نسخة منها، أو انقلها إلى جهاز آخر.</p>
       <div class="acts"><button class="btn quiet" type="button" id="s-exp">احفظ نسخة</button><button class="btn quiet" type="button" id="s-imp">استعد نسخة</button><input type="file" id="s-file" accept="application/json,.json" hidden></div></section>
-    <section><h2>المصادر</h2><p class="muted">نص المصحف وخطه: مجمع الملك فهد لطباعة المصحف الشريف، برواية حفص عن عاصم، بترقيم مصحف المدينة وصفحاته. رسم الصفحات كالمصحف المطبوع: خطوط المجمع، مقدَّمة من مؤسسة القرآن (Quran Foundation)، وتُحمَّل وقت القراءة، ودون اتصال تظهر الصفحة بالخط المحفوظ مع التطبيق. معاني الكلمات: الميسر في غريب القرآن الكريم. التفسير: التفسير الميسر، إعداد نخبة من العلماء. والكتابان من إصدار المجمع نفسه. التلاوة: الشيخ محمود خليل الحصري، من موقع EveryAyah. هذا التطبيق عمل مستقل وليس من إصدار المجمع.</p></section></div>`;
+    <section><h2>المصادر</h2><p class="muted">نص المصحف وخطه: مجمع الملك فهد لطباعة المصحف الشريف، برواية حفص عن عاصم، بترقيم مصحف المدينة وصفحاته. رسم الصفحات كالمصحف المطبوع: النسخة الرقمية التي أتاحها المجمع من مصحف المدينة، طبعة ١٤٤١هـ، بتحويل مشروع Quran.ws إلى رسم متجهات. معاني الكلمات: الميسر في غريب القرآن الكريم. التفسير: التفسير الميسر، إعداد نخبة من العلماء. والكتابان من إصدار المجمع نفسه. التلاوة: الشيخ محمود خليل الحصري، من موقع EveryAyah. هذا التطبيق عمل مستقل وليس من إصدار المجمع.</p></section></div>`;
   const root = $('.settings', view);
   const sample = () => { $('#s-big').style.fontSize = `${S.settings.big}px`; T.applyFont(); }; sample();
   root.oninput = (e) => {
@@ -341,25 +341,13 @@ function offerLink(url) {
     $('#l-yes', d).onclick = async (e) => { e.target.disabled = true; e.target.textContent = 'يُربط…'; await connect(url); d.close(); linkSection(); };
   });
 }
-// تحميل رسم الصفحات كلها بضغطة. يستمر إن خرجت من الإعدادات، ويقف إن أُغلق التطبيق ثم يكمل من حيث وقف
-let saving = null, savedNow = 0;
-async function saveSection(note = '') {
+// صفحات المصحف تنزل وحدها، وهنا يرى القارئ أين وصلت
+function saveSection() {
   const el = $('#s-all'); if (!el) return;
-  if (!saving) savedNow = await G.saved();
-  const n = savedNow, all = n >= 604, mb = Math.round(G.SIZE * (604 - n) / 604);
-  el.innerHTML = saving ? `<p class="muted">يُحمَّل رسم الصفحات: <b id="s-n">${ar(n)}</b> من ${ar(604)}. أبقِ التطبيق مفتوحًا.</p><progress max="604" value="${n}" aria-label="تقدّم التحميل"></progress><div class="acts"><button class="btn quiet" type="button" id="s-stop">أوقف</button></div>`
-    : all ? '<p>رسم الصفحات الـ٦٠٤ محفوظ على هذا الجهاز، ولا يحتاج إنترنت.</p><div class="acts"><button class="btn quiet" type="button" id="s-del">احذفه من الجهاز</button></div>'
-    : `<p class="muted">${note || (n ? `محفوظ ${ar(n)} صفحة من ${ar(604)} برسم المصحف المطبوع.` : 'رسم المصحف المطبوع يُحمَّل مع كل صفحة تفتحها. حمّله كله مرة واحدة ليظهر دون إنترنت.')}</p><div class="acts"><button class="btn" type="button" id="s-save">${n ? 'أكمل التحميل' : 'حمّل المصحف كله'} (${ar(mb)} ميجابايت)</button></div>`;
-  const on = (id, f) => { const b = $(id, el); if (b) b.onclick = f; };
-  on('#s-stop', () => saving?.abort());
-  on('#s-del', async () => { await G.forget(); saveSection(); });
-  on('#s-save', async () => {
-    saving = new AbortController(); saveSection();
-    let r; try { r = await G.saveAll((k) => { savedNow = k; const t = $('#s-n'); if (t) { t.textContent = ar(k); $('#s-all progress').value = k; } }, saving.signal); } catch { r = { n: 0, error: 'full' }; }
-    saving = null;
-    if (r.n >= 604) toast('حُفظ رسم المصحف كله على هذا الجهاز');
-    saveSection(r.error === 'full' ? 'المساحة المتاحة على الجهاز لا تكفي. أفرغ مساحة ثم أكمل، فما حُمّل محفوظ.' : r.error ? 'انقطع الاتصال. ما حُمّل محفوظ، فأكمل متى عاد.' : '');
-  });
+  const { n, all, full, off, waiting, saver } = G.status();
+  if (off) { el.innerHTML = '<p class="muted">هذا المتصفح قديم، فتظهر الصفحات بخط المصحف بدل رسمها المطبوع. حدّث النظام لتظهر كالمصحف.</p>'; return; }
+  el.innerHTML = all ? '<p>المصحف كله محفوظ على هذا الجهاز كما طُبع، ولا يحتاج إنترنت.</p>'
+    : `<p>${full ? 'مساحة الجهاز لا تكفي لبقية الصفحات. أفرغ مساحة ثم افتح التطبيق من جديد.' : saver ? 'توفير البيانات مفعّل في متصفحك، فلا تُحفظ إلا الصفحات التي تفتحها.' : waiting ? 'توقف تنزيل صفحات المصحف لانقطاع الاتصال، ويكمل وحده حين يعود.' : 'تنزل صفحات المصحف إلى جهازك وحدها.'} <span class="muted">المحفوظ ${ar(n)} من ${ar(604)}</span></p><progress max="604" value="${n}" aria-label="ما نزل من صفحات المصحف"></progress>`;
 }
 async function offlineReady() {
   try { return Boolean(navigator.serviceWorker?.controller && await caches.match('data/tafsir.json') && await caches.match('data/quran.json') && await caches.match('data/words.json')); } catch { return false; }
@@ -450,6 +438,7 @@ async function start() {
   let day = today();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== day) { day = today(); if (shown === 'home') home(); } });
   route(); worker();
+  G.watch(saveSection); setTimeout(G.keepAll, 2500);
   const back = L.start();
   if (back) { toast(`أُعيدت إلى ختمتك ${pagesN(back)} قرأتها قبل ربط هذا الجهاز`); if (shown === 'home') home(); else if (shown === 'm') R.repaint(); }
 }

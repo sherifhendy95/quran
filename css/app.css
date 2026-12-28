@@ -167,16 +167,15 @@ input[type=range] { accent-color: var(--turq); width: 100%; height: 32px; }
 .ln { height: var(--lh); position: relative; }
 .j { --sx: min(1.13, var(--pem, 16.2) * .985 / var(--w)); width: calc(100% / var(--sx)); transform: scaleX(var(--sx)); transform-origin: 100% 50%; white-space: nowrap; text-align: justify; text-align-last: justify; }
 .c, .bsm { text-align: center; white-space: nowrap; }
-/* الصفحة برسم المصحف المطبوع */
-.g { font-kerning: none; font-feature-settings: "kern" 0; }
-.pg.print { font-size: var(--gfs); width: 15.560em; } .pg.print .sura { font-size: var(--fs); } .print .bsm { font-size: var(--gfs); }
-.g { white-space: nowrap; word-spacing: 0; } .ln.g > span { display: inline-block; transform: scaleX(var(--k, 1)); transform-origin: 100% 50%; } .ln.g.mid { text-align: center; } .print .g { top: .07em; }
+/* الصفحة برسم المصحف المطبوع: الرسم فوق مواضع الآيات ولا يعترض الضغط */
+.pg.print { width: var(--gw); } .ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: currentColor; fill-rule: evenodd; stroke: none; } .ink .no { fill: var(--saffron); }
+.print .a { position: absolute; inset-block: 0; border-radius: 0; } .print.open .ln { width: 82%; margin-inline: auto; } .print .a.stop { box-shadow: inset 0 -2px var(--saffron); }
 .pg.hold .ln:not(.sura) { opacity: 0; } .pg.print { animation: inkin .18s ease-out; } @keyframes inkin { from { opacity: 0; } }
 .a { cursor: pointer; border-radius: .2em; } .a i { font-style: normal; color: var(--saffron); }
 @media (hover: hover) { .a:hover { background: color-mix(in srgb, var(--turq) 9%, transparent); } }
 .a.stop { box-shadow: inset 0 -.09em var(--saffron); border-radius: 0; } .a.sel { background: var(--sel); } .a.flash { animation: flash 2.600s ease-out; } @keyframes flash { 0%, 60% { background: var(--sel); } }
-.sura { display: grid; place-items: center; } .sura svg { position: absolute; width: 100%; height: 1.6em; stroke: none; } .sura b { position: relative; font-weight: 400; font-size: 1.02em; line-height: 1; color: var(--on-petrol); translate: 0 -.04em; }
-.f1 { fill: var(--paper); stroke: var(--saffron); stroke-width: 5; } .f2 { fill: var(--petrol); stroke: var(--saffron); stroke-width: 5; } .f3 { fill: color-mix(in srgb, var(--saffron) 14%, transparent); stroke: var(--saffron); stroke-width: 4; }
+.sura { display: grid; place-items: center; } .sura svg:not(.ink) { position: absolute; width: 100%; height: 1.6em; stroke: none; } .sura b { position: relative; font-weight: 400; font-size: 1.02em; line-height: 1; color: var(--on-petrol); translate: 0 -.04em; }
+.sura .ink { color: var(--on-petrol); scale: .84; } .f1 { fill: var(--paper); stroke: var(--saffron); stroke-width: 5; } .f2 { fill: var(--petrol); stroke: var(--saffron); stroke-width: 5; } .f3 { fill: color-mix(in srgb, var(--saffron) 14%, transparent); stroke: var(--saffron); stroke-width: 4; }
 .pg.open { display: flex; flex-direction: column; justify-content: center; }
 .big .pg { width: var(--bw); padding: 6px 0 14px; align-self: start; } .big .pg, .big .flow { line-height: 2.050; } .big .ln { height: auto; min-height: 2em; } .big .sura { margin: .3em 0; font-size: min(1em, calc(var(--bw) / 16.2)); height: 2em; } .flow { text-align: justify; text-align-last: center; }
 
