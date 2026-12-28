@@ -79,7 +79,7 @@ function leafHTML(p) {
   const sheets = 1 + Math.round(5 * (right ? p : TOTAL_PAGES - p) / TOTAL_PAGES);
   return `<section class="leaf ${right ? 'r' : 'l'}" style="--n:${sheets}">
     <header>${right ? mark + name + juz : name + juz + mark}</header>${textHTML(p)}
-    <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-index="surahs" aria-label="صفحة ${ar(p)}، افتح الفهرس"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button><button class="ltools" type="button" aria-label="إظهار الأدوات" title="إظهار الأدوات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></footer></section>`;
+    <footer><span class="lq">${q ?? ''}</span><button class="lno" type="button" data-index="surahs" aria-label="صفحة ${ar(p)}، افتح الفهرس"><svg aria-hidden="true"><use href="#medal"/></svg><b>${ar(p)}</b></button><button class="ltools" type="button" aria-label="إظهار الأدوات" title="إظهار الأدوات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button></footer><i class="sh"></i></section>`;
 }
 
 function slide(i) {
@@ -98,6 +98,7 @@ function window_(i) {
   for (const [k, el] of slides) {
     if (Math.abs(k - i) > 2) { el.remove(); slides.delete(k); } else { el.classList.toggle('on', k === i); el.classList.toggle('up', k === i); el.classList.toggle('far', Math.abs(k - i) > 1); el.inert = k !== i; }
   }
+  clearTimeout(prepTimer); prepTimer = setTimeout(prepare, 60);
 }
 function ribbons() {
   for (const b of $$('[data-mark]', box)) b.setAttribute('aria-pressed', isPageMarked(+b.dataset.mark));
@@ -133,38 +134,85 @@ function layout() {
   for (const k in css) root.style.setProperty(k, css[k]);
   root.classList.toggle('big', big); root.classList.toggle('two', spread);
   const key = `${spread}|${big}`;
-  if (laid !== key) { laid = key; box.replaceChildren(); slides = new Map(); }
+  if (laid !== key) { laid = key; box.replaceChildren(); slides = new Map(); backs = new Map(); }
   count = spread ? TOTAL_PAGES / 2 : TOTAL_PAGES;
   cur = slideOf(page);
   window_(cur); chrome();
 }
 
 /* ---------- التقليب ---------- */
-// الصفحة العليا تنزلق مع الإصبع كما هي، وتحتها العرض المجاور ثابتًا. تتحرك طبقة واحدة، ويكملها المتصفح نفسه عند الإفلات
-let flip = null;
-const shift = (f, x) => { f.x = x; f.top.style.transform = `translate3d(${x}px,0,0)`; };
+// صفحتان: ورقة واحدة تدور حول الكعب، وجهها صفحة العرض الحالي وظهرها صفحة العرض المجاور، والباقي ثابت.
+// صفحة واحدة: الصفحة تنزلق مع الإصبع، وما تحتها يلحق بها ببطء.
+// الأجزاء كلها طبقات مرسومة سلفًا، تتغير حركتها وشفافيتها فقط، ويكملها المتصفح عند الإفلات
+let flip = null, backs = new Map(), prepTimer;
+const shades = ['a', 'b'].map((k) => { const e = document.createElement('i'); e.className = `cast ${k}`; return e; });
+const turnY = deg => `perspective(3200px) rotateY(${deg.toFixed(3)}deg)`;
+
+// ظهر الورقة نسخة من صفحة العرض المجاور، تُجهّز مسبقًا تحت العرض الحالي
+function backOf(dir) {
+  const i = cur + dir;
+  if (!spread || i < 0 || i >= count) return null;
+  const key = `${i}|${dir}`;
+  let el = backs.get(key);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = `back ${dir > 0 ? 'r' : 'l'}`; el.inert = true; el.setAttribute('aria-hidden', 'true');
+    el.append($('.scroll', slide(i)).children[dir > 0 ? 0 : 1].cloneNode(true));
+    backs.set(key, el); box.append(el);
+  }
+  return el;
+}
+function prepare() {
+  const keep = new Set([1, -1].map(d => backOf(d)));
+  for (const [k, el] of backs) if (!keep.has(el)) { el.remove(); backs.delete(k); }
+}
 function begin(dir) {
   const to = cur + dir;
   if (flip || to < 0 || to >= count) return null;
-  const from = slide(cur), next = slide(to), W = box.clientWidth, top = dir > 0 ? from : next;
+  const from = slide(cur), next = slide(to), W = box.clientWidth, top = spread || dir > 0 ? from : next, under = top === from ? next : from;
   for (const [, el] of slides) el.classList.remove('up', 'under');
-  top.classList.add('up', 'moving'); (dir > 0 ? next : from).classList.add('under');
-  flip = { dir, to, top, W, goal: null };
-  shift(flip, dir > 0 ? 0 : W); // إلى الأمام تخرج الحالية يمينًا، وإلى الخلف تعود السابقة من اليمين
+  top.classList.add('up', 'moving'); under.classList.add('under');
+  box.append(...shades);
+  const [a, b] = shades, parts = [];
+  if (spread) {
+    const scroll = $('.scroll', from), front = scroll.children[dir > 0 ? 1 : 0], back = backOf(dir), side = dir > 0 ? '100%' : '0%';
+    front.classList.add('front'); back.classList.add('lift');
+    front.style.transformOrigin = `${side} ${scroll.scrollTop + box.clientHeight / 2}px`;
+    // a ظل الورقة على الصفحة التي تنكشف، وb ظلها على الصفحة التي تنزل عليها
+    a.dataset.half = dir > 0 ? 'l' : 'r'; b.dataset.half = dir > 0 ? 'r' : 'l';
+    parts.push([front, p => ({ transform: turnY(dir * 180 * p) })], [back, p => ({ transform: turnY(dir * (180 * p - 180)) })],
+      [$('.sh', front), p => ({ opacity: Math.min(1, p * 2) })], [$('.sh', back), p => ({ opacity: Math.min(1, 2 - p * 2) })],
+      [a, p => ({ opacity: Math.max(0, 1 - p * 2) * Math.min(1, p * 12) })], [b, p => ({ opacity: Math.max(0, p * 2 - 1) * Math.min(1, (1 - p) * 6) })]);
+  } else {
+    a.dataset.half = 'all'; b.dataset.half = 'none';
+    const q = p => (dir > 0 ? p : 1 - p);
+    parts.push([top, p => ({ transform: `translate3d(${(100 * q(p)).toFixed(3)}%,0,0)` })], [under, p => ({ transform: `translate3d(${(-22 * (1 - q(p))).toFixed(3)}%,0,0)` })], [a, p => ({ opacity: 1 - q(p) })]);
+  }
+  flip = { dir, to, top, under, W, H: W / 2, parts, p: 0, goal: null, runs: [] };
+  draw(0);
   return flip;
 }
+function draw(p) { flip.p = p; for (const [el, f] of flip.parts) Object.assign(el.style, f(p)); }
+// حافة الورقة تلازم الإصبع: موضعها على العرض جيب تمام زاوية الدوران
+const progress = (f, d) => (spread ? Math.acos(1 - Math.max(0, Math.min(2 * f.H, d)) / f.H) / Math.PI : Math.max(0, Math.min(1, d / f.W)));
 function clear() {
   const f = flip; if (!f) return;
   clearTimeout(f.timer); flip = null;
-  f.top.classList.remove('moving'); f.top.style.transition = f.top.style.transform = '';
-  for (const [k, el] of slides) { el.classList.remove('under'); el.classList.toggle('up', k === cur); }
+  for (const r of f.runs) r.cancel();
+  for (const [el] of f.parts) el.style.transform = el.style.opacity = el.style.transformOrigin = '';
+  for (const e of $$('.front', box)) e.classList.remove('front');
+  for (const [, el] of backs) el.classList.remove('lift');
+  shades.forEach(e => e.remove());
+  for (const [k, el] of slides) { el.classList.remove('under', 'moving'); el.classList.toggle('up', k === cur); }
 }
-function glide(goal, v = 0) {
-  const f = flip, end = (f.dir > 0) === (goal === 1) ? f.W : 0;
-  const ms = Math.round(Math.max(120, Math.min(280, Math.abs(end - f.x) / Math.max(Math.abs(v), f.W / 280) * 1.2)));
-  f.goal = goal; void f.top.offsetWidth;
-  f.top.style.transition = `transform ${ms}ms cubic-bezier(.25,.75,.35,1)`; shift(f, end);
-  f.timer = setTimeout(finish, ms + 16);
+function glide(goal, v = null) {
+  const f = flip, from = f.p, full = spread ? 460 : 340, STEPS = 16;
+  const ms = Math.round(Math.max(130, full * Math.abs(goal - from) / (1 + Math.min(2.5, Math.abs(v ?? 0)) * .5)));
+  // النقر يبدأ بهدوء وينتهي بهدوء، والإفلات يكمل سرعة الإصبع
+  const easing = v === null ? 'cubic-bezier(.4,.08,.2,1)' : 'cubic-bezier(.2,.65,.3,1)';
+  f.goal = goal;
+  f.runs = f.parts.map(([el, at]) => el.animate(Array.from({ length: STEPS + 1 }, (_, i) => at(from + (goal - from) * i / STEPS)), { duration: ms, easing, fill: 'forwards' }));
+  f.timer = setTimeout(finish, ms + 12);
 }
 // ينهي أي تقليب جارٍ فورًا، قبل تقليب جديد أو تغيير مقاس
 function finish() { const f = flip; if (!f) return; const done = f.goal === 1, to = f.to; clear(); if (done) settle(to); }
@@ -198,10 +246,7 @@ box.addEventListener('pointermove', (e) => {
   }
   const dt = Math.max(1, e.timeStamp - drag.lt);
   drag.v = .6 * ((e.clientX - drag.lx) / dt) + .4 * drag.v; drag.lx = e.clientX; drag.lt = e.timeStamp;
-  if (drag.f && drag.f === flip) {
-    const { W, dir } = flip;
-    shift(flip, dir > 0 ? Math.max(0, Math.min(W, dx)) : W + Math.max(-W, Math.min(0, dx)));
-  }
+  if (drag.f && drag.f === flip) draw(progress(flip, dx * drag.dir));
 });
 const drop = (e) => {
   if (!drag || e.pointerId !== drag.id) return;

@@ -3,6 +3,7 @@ import * as K from './quran.js';
 import { S, set, isMarked, toggleMark, isStop, setStop } from './store.js';
 import { $, $$, esc, toast } from './ui.js';
 import * as R from './reader.js';
+import * as A from './audio.js';
 
 const el = $('#sheet'), body = $('#t-body');
 let ayah = null, opener = null;
@@ -16,6 +17,7 @@ export async function open(a) {
     opener = document.activeElement;
     history.pushState({ sheet: 1 }, '');
   }
+  if (a !== ayah) A.stop();
   ayah = a;
   el.dataset.side = R.sideFor(a);
   el.hidden = false; el.style.transform = '';
@@ -66,7 +68,7 @@ function intro(t) {
 }
 function hide() {
   if (!isOpen()) return;
-  el.hidden = true; ayah = null; R.select(null);
+  el.hidden = true; ayah = null; A.stop(); R.select(null);
   if (opener?.isConnected) opener.focus({ preventScroll: true });
 }
 export function close() {
@@ -100,6 +102,14 @@ $('#t-stop').onclick = () => {
   R.paintStop(); paintMark();
   toast(on ? 'حُفظ موضع التوقف، تجده في صفحة اليوم' : 'أُزيل موضع التوقف');
 };
+const LISTEN = { idle: ['استماع', '#i-play'], loading: ['إلغاء', '#i-x'], playing: ['إيقاف مؤقت', '#i-pause'], paused: ['متابعة', '#i-play'] };
+function paintListen(s) {
+  const b = $('#t-listen'), [label, icon] = LISTEN[s];
+  b.classList.toggle('on', s !== 'idle'); b.classList.toggle('busy', s === 'loading');
+  b.querySelector('span').textContent = label; b.querySelector('use').setAttribute('href', icon);
+}
+A.onChange(paintListen);
+$('#t-listen').onclick = () => A.toggle(ayah);
 $('#t-copy').onclick = async () => {
   const T = await K.loadTafsir().catch(() => null);
   const text = shareText() + (T ? `\n\nالتفسير الميسر: ${T.tafsir[ayah]}` : '');

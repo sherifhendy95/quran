@@ -219,7 +219,7 @@ async function settings() {
     <section><h2>القراءة</h2>
       <div class="opt"><span>المظهر</span>${choice('theme', [['light', 'نهاري'], ['dark', 'ليلي'], ['auto', 'حسب الجهاز']])}</div>
       <div class="opt"><span>الألوان</span>${choice('look', [['gold', 'ذهبي'], ['white', 'أبيض'], ['sage', 'أخضر']])}</div>
-      <div class="opt"><span>تقليب الصفحات</span>${choice('turn', [['slide', 'انزلاق'], ['none', 'بلا حركة']])}</div>
+      <div class="opt"><span>تقليب الصفحات</span>${choice('turn', [['slide', 'متحرك'], ['none', 'بلا حركة']])}</div>
       <div class="opt"><span>عرض الصفحة</span>${choice('view', [['mushaf', 'كالمصحف'], ['big', 'خط كبير']])}</div>
       <div class="opt"><span>عدد الصفحات المعروضة</span>${choice('pages', [['one', 'صفحة'], ['two', 'صفحتان'], ['auto', 'حسب الشاشة']])}</div>
       <label class="opt"><span>حجم الخط الكبير</span><input type="range" name="big" min="24" max="52" step="2" value="${s.big}"></label>
@@ -240,7 +240,7 @@ async function settings() {
     <section id="s-link"></section>
     <section><h2>نسخة احتياطية</h2><p class="muted">ختمتك وعلاماتك محفوظة على هذا الجهاز. احفظ نسخة منها، أو انقلها إلى جهاز آخر.</p>
       <div class="acts"><button class="btn quiet" type="button" id="s-exp">احفظ نسخة</button><button class="btn quiet" type="button" id="s-imp">استعد نسخة</button><input type="file" id="s-file" accept="application/json,.json" hidden></div></section>
-    <section><h2>المصادر</h2><p class="muted">نص المصحف وخطه: مجمع الملك فهد لطباعة المصحف الشريف، برواية حفص عن عاصم، بترقيم مصحف المدينة وصفحاته. معاني الكلمات: الميسر في غريب القرآن الكريم. التفسير: التفسير الميسر، إعداد نخبة من العلماء. والكتابان من إصدار المجمع نفسه. هذا التطبيق عمل مستقل وليس من إصدار المجمع.</p></section></div>`;
+    <section><h2>المصادر</h2><p class="muted">نص المصحف وخطه: مجمع الملك فهد لطباعة المصحف الشريف، برواية حفص عن عاصم، بترقيم مصحف المدينة وصفحاته. معاني الكلمات: الميسر في غريب القرآن الكريم. التفسير: التفسير الميسر، إعداد نخبة من العلماء. والكتابان من إصدار المجمع نفسه. التلاوة: الشيخ محمود خليل الحصري، من موقع EveryAyah. هذا التطبيق عمل مستقل وليس من إصدار المجمع.</p></section></div>`;
   const root = $('.settings', view);
   const sample = () => { $('#s-big').style.fontSize = `${S.settings.big}px`; T.applyFont(); }; sample();
   root.oninput = (e) => {
