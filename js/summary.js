@@ -9,7 +9,7 @@ export const pendingStop = () => Boolean(S.stop && !S.stop.passed);
 export const stopAyah = () => S.stop.a ?? K.ayahOnPage(S.stop.p);
 export function goalAyah(w) {
   if (pendingStop()) return stopAyah();
-  const p = w.pages.includes(S.pos?.page) && !w.done.includes(S.pos.page) ? S.pos.page : w.next;
+  const p = (w.free ? S.pos && S.khatma.read[S.pos.page] === undefined : w.pages.includes(S.pos?.page) && !w.done.includes(S.pos.page)) ? S.pos.page : w.next;
   return p && K.ayahOnPage(p);
 }
 
@@ -28,7 +28,12 @@ export function rows(now = new Date()) {
   add(S.stop?.kind === 'mark' ? 'موضع التوقف (علامة صفحة)' : 'موضع التوقف', S.stop ? place(stopAyah()) : 'لم يُحدد');
   if (S.pos) add('آخر صفحة فتحها', place(K.ayahOnPage(S.pos.page)));
   if (w?.khatmaDone) add('الختمة', 'اكتملت');
-  else if (w) {
+  else if (w?.free) {
+    add('قرأ اليوم', `${w.done.length} صفحة`);
+    if (w.next) add('يكمل الختمة من', place(goalAyah(w)));
+    add('الختمة', `قرأ ${w.readCount} من ${TOTAL} صفحة (${Math.floor(w.readCount / TOTAL * 100)}%)`);
+    add('خطة الورد', 'بدون عدد محدد من الأيام');
+  } else if (w) {
     add(`ورد يوم ${t}`, span(w));
     add('قرأ من ورد اليوم', `${w.done.length} من ${w.pages.length} صفحة`);
     add('الباقي من ورد اليوم', `${w.pages.length - w.done.length} صفحة`);
@@ -37,7 +42,7 @@ export function rows(now = new Date()) {
     add(`الورد يوم ${addDays(t, 1)} إن لم يقرأ المزيد`, span(wirdFor(S.khatma, addDays(t, 1))));
     add('الختمة', `قرأ ${w.readCount} من ${TOTAL} صفحة (${Math.floor(w.readCount / TOTAL * 100)}%)`);
     add('الختم المتوقع', w.finish);
-    add('خطة الورد', S.khatma.plan.mode === 'days' ? `ختمة في ${S.khatma.plan.days} يومًا${S.khatma.plan.to ? `، من ${S.khatma.plan.from} إلى ${S.khatma.plan.to}` : ''}` : `${S.khatma.plan.pages} صفحات كل يوم`);
+    add('خطة الورد', S.khatma.plan.mode === 'days' ? `ختمة في ${S.khatma.plan.days} يومًا${S.khatma.plan.cut ? ({ 30: '، جزء كل يوم', 60: '، حزب كل يوم' }[S.khatma.plan.days] ?? ' بسور كاملة') : ''}${S.khatma.plan.to ? `، من ${S.khatma.plan.from} إلى ${S.khatma.plan.to}` : ''}` : `${S.khatma.plan.pages} صفحات كل يوم`);
   } else add('الختمة', 'لا توجد ختمة حاليًا');
   add('أيام متتالية أتم فيها الورد', streak(S.log, t));
   const marks = [...S.pageMarks.map(m => ({ a: K.ayahOnPage(m.p), t: m.t })), ...S.marks].sort((x, y) => y.t - x.t).slice(0, 10);

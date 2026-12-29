@@ -353,7 +353,8 @@ export function chrome() {
   btn.setAttribute('aria-pressed', read); btn.classList.toggle('on', read);
   $('#r-readlabel').textContent = read ? 'مقروءة' : 'قرأتها'; btn.title = $('#r-readlabel').textContent;
   const w = wird(); let t = K.quarterLabel(ps.at(-1));
-  if (w && !w.khatmaDone) {
+  if (w?.free && !w.khatmaDone) t = w.done.length ? `قرأت اليوم ${ar(w.done.length)}` : t;
+  else if (w && !w.khatmaDone) {
     const left = w.pages.length - w.done.length;
     t = left ? `بقي ${ar(left)} من الورد` : 'تم ورد اليوم';
   }
