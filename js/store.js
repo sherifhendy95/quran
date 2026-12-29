@@ -127,9 +127,12 @@ export const isPageMarked = p => S.pageMarks.some(m => m.p === p);
 export function togglePageMark(p, a) {
   if (isPageMarked(p)) S.gone[`p${p}`] = Date.now();
   S.pageMarks = isPageMarked(p) ? S.pageMarks.filter(m => m.p !== p) : [{ p, t: Date.now() }, ...S.pageMarks];
-  // العلامة الجديدة هي موضع المتابعة، وإزالتها تزيله
-  if (isPageMarked(p)) { S.stop = { kind: 'mark', p, a }; S.stopT = Date.now(); }
-  else if (S.stop?.kind === 'mark' && S.stop.p === p) { S.stop = null; S.stopT = Date.now(); }
+  // «توقفت هنا» لا يغيّره إلا القارئ. ومن لم يضعه فموضع متابعته أحدث علامة صفحة، وإن أُزيلت فالتي قبلها
+  if (S.stop?.kind !== 'stop') {
+    const last = S.pageMarks.reduce((x, m) => (x && x.t >= m.t ? x : m), null);
+    if (isPageMarked(p)) { S.stop = { kind: 'mark', p, a }; S.stopT = Date.now(); }
+    else if (S.stop?.p === p) { S.stop = last && { kind: 'mark', p: last.p, a: null, ...(isRead(last.p) ? { passed: true } : {}) }; S.stopT = Date.now(); }
+  }
   save(); return isPageMarked(p);
 }
 // الإصدارات السابقة تركت صفحات ختمة الجهاز عند أول ربط. تُستعاد مرة واحدة من النسخة التي حُفظت قبله

@@ -1,7 +1,7 @@
 // عارض المصحف: صفحات كتاب، ورقة تنثني مع الإصبع، وعدّ القراءة
 import * as K from './quran.js';
 import * as G from './pages.js';
-import { S, set, isRead, markRead, unmarkRead, setPos, wird, isPageMarked, togglePageMark, isStop } from './store.js';
+import { S, set, isRead, markRead, unmarkRead, setPos, wird, isPageMarked, togglePageMark, isStop, setStop } from './store.js';
 import { $, $$, esc, toast, theme } from './ui.js';
 
 const box = $('#slides'), root = $('#reader');
@@ -139,7 +139,9 @@ function ribbons() {
   for (const b of $$('[data-mark]', box)) b.setAttribute('aria-pressed', isPageMarked(+b.dataset.mark));
 }
 function markPage(p) {
-  toast(togglePageMark(p, K.ayahOnPage(p)) ? `وُضعت علامة على صفحة ${ar(p)}، تجدها في صفحة اليوم` : `أُزيلت علامة صفحة ${ar(p)}`);
+  const before = S.stop;
+  if (togglePageMark(p, K.ayahOnPage(p))) toast(`وُضعت علامة على صفحة ${ar(p)}، تجدها في صفحة اليوم`);
+  else toast(`أُزيلت علامة صفحة ${ar(p)}`, { label: 'تراجع', ms: 5000, run: () => { if (!isPageMarked(p)) togglePageMark(p, K.ayahOnPage(p)); setStop(before); ribbons(); } });
   ribbons(); chrome();
 }
 

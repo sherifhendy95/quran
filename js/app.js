@@ -407,8 +407,8 @@ async function worker() {
         if (w.state === 'activated' && !had) toast('المصحف جاهز للقراءة دون إنترنت');
       });
     });
-    let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
+    let reloaded = false, mine = had; // أول تشغيل يتسلمه الحافظ دون إعادة فتح
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!mine) { mine = true; return; } if (!reloaded) { reloaded = true; location.reload(); } });
     navigator.storage?.persist?.();
   } catch { /* يبقى التطبيق يعمل بالإنترنت */ }
 }

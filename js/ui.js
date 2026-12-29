@@ -8,9 +8,9 @@ export const hideToast = () => { if (!$('#toast button')) $('#toast').classList.
 export function toast(text, action) {
   const t = $('#toast');
   t.textContent = text;
-  if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label; b.onclick = action.run; t.append(b); }
+  if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label; b.onclick = () => { t.classList.remove('show'); action.run(); }; t.append(b); }
   t.classList.add('show'); clearTimeout(timer);
-  timer = setTimeout(() => t.classList.remove('show'), action ? 15000 : 3200);
+  timer = setTimeout(() => t.classList.remove('show'), action?.ms ?? (action ? 15000 : 3200));
 }
 
 const system = matchMedia('(prefers-color-scheme: dark)');

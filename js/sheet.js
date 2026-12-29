@@ -97,10 +97,11 @@ $('#t-prev').onclick = () => open(ayah - 1);
 $('#t-next').onclick = () => open(ayah + 1);
 $('#t-mark').onclick = () => { toast(toggleMark(ayah) ? 'أُضيفت العلامة، تجدها في الفهرس' : 'أُزيلت العلامة'); paintMark(); };
 $('#t-stop').onclick = () => {
-  const on = !isStop(ayah);
+  const on = !isStop(ayah), before = S.stop;
   setStop(on ? { kind: 'stop', p: K.pageOf(ayah), a: ayah } : null);
   R.paintStop(); paintMark();
-  toast(on ? 'حُفظ موضع التوقف، تجده في صفحة اليوم' : 'أُزيل موضع التوقف');
+  if (on) toast('حُفظ موضع التوقف، تجده في صفحة اليوم');
+  else toast('أُزيل موضع التوقف', { label: 'تراجع', ms: 5000, run: () => { setStop(before); R.paintStop(); if (ayah !== null) paintMark(); } });
 };
 const LISTEN = { idle: ['استماع', '#i-play'], loading: ['إلغاء', '#i-x'], playing: ['إيقاف مؤقت', '#i-pause'], paused: ['متابعة', '#i-play'] };
 function paintListen(s) {
