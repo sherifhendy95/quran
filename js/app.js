@@ -40,6 +40,7 @@ function home() {
     <button class="resume" type="button" id="h-resume">
       <span class="r1">${card.top}</span><b>سُورَةُ ${card.name}</b><span class="r2">${card.where}</span></button>
     ${elsewhere ? `<button class="last" type="button" data-page="${elsewhere}">آخر صفحة فتحتها: ${nameOnPage(elsewhere)}، صفحة ${ar(elsewhere)}</button>` : ''}
+    <a class="adh" href="#/adhkar"><svg><use href="#i-beads"/></svg><span><b>الأذكار</b><small>الصباح والمساء والصلاة والنوم والسفر</small></span><svg><use href="#i-left"/></svg></a>
     ${w ? wirdHTML(w) : planForm()}
     ${w ? khatmaHTML(w) : ''}
     ${marksHTML()}
@@ -361,6 +362,22 @@ function reminder() {
   toast('افتح الملف لإضافة التذكير إلى تقويمك');
 }
 
+/* ================= الأذكار ================= */
+// تطبيق مستقل على الموقع نفسه، يُفتح داخل المصحف. حافظه يحفظه على الجهاز، وتقدّمه منفصل عن بيانات المصحف
+const ADHKAR = new URL('../adhkar/', document.baseURI).href;
+const keepAdhkar = () => navigator.serviceWorker?.register(`${ADHKAR}sw.js`, { scope: ADHKAR }).catch(() => { /* يُحفظ في مرة تالية */ });
+function adhkar() {
+  view.innerHTML = `<iframe class="adhkar" src="${ADHKAR}" title="الأذكار"></iframe>`;
+  const f = $('iframe', view);
+  f.onload = () => {
+    let root = null; try { root = f.contentDocument?.getElementById('menu') && f.contentDocument.documentElement; } catch { /* صفحة خطأ من المتصفح */ }
+    if (root) { if (S.settings.theme !== 'auto') root.dataset.theme = S.settings.theme; return; }
+    if (!f.isConnected) return;
+    view.innerHTML = '<div class="fail"><h1>لم تُفتح الأذكار</h1><p>تحتاج إلى الإنترنت أول مرة فقط، ثم تعمل دونه. تحقق من اتصالك ثم أعد المحاولة.</p><button class="btn" type="button" id="z-retry">إعادة المحاولة</button></div>';
+    $('#z-retry').onclick = adhkar;
+  };
+}
+
 /* ================= التنقل ================= */
 let over = false; // الفهرس مفتوح فوق المصحف، وإغلاقه يعيد إلى الصفحة نفسها
 let shown = '';
@@ -378,15 +395,15 @@ function route() {
     let url = ''; try { url = decodeURIComponent(location.hash.slice(7)); } catch { /* رابط تالف */ }
     history.replaceState(null, '', '#/s'); route(); offerLink(url); return; // لا يبقى المفتاح في العنوان
   }
-  const key = ['m', 'i', 's'].includes(name) ? name : 'home';
-  for (const a of $$('[data-nav]')) { if (a.dataset.nav === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  const key = ['m', 'i', 's', 'adhkar'].includes(name) ? name : 'home';
+  for (const a of $$('[data-nav]')) { if (a.dataset.nav === (key === 'adhkar' ? 'home' : key)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   document.body.dataset.view = key; theme.apply();
   view.hidden = key === 'm';
   if (key === 'm') { R.enter(over); over = false; delete document.body.dataset.over; shown = key; return; }
   over = key === 'i' && (over || shown === 'm');
   document.body.toggleAttribute('data-over', over);
   R.leave(over);
-  if (key === 'home') home(); if (key === 'i') { if (arg) query = ''; indexView(['surahs', 'juz', 'marks'].includes(arg) ? arg : 'surahs'); } if (key === 's') settings();
+  if (key === 'home') home(); if (key === 'i') { if (arg) query = ''; indexView(['surahs', 'juz', 'marks'].includes(arg) ? arg : 'surahs'); } if (key === 's') settings(); if (key === 'adhkar') adhkar();
   if (shown && shown !== key) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
   if (over) $('.here', view)?.scrollIntoView({ block: 'center' });
   shown = key;
@@ -438,7 +455,7 @@ async function start() {
   let day = today();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== day) { day = today(); if (shown === 'home') home(); } });
   route(); worker();
-  G.watch(saveSection); setTimeout(G.keepAll, 2500);
+  G.watch(saveSection); setTimeout(G.keepAll, 2500); setTimeout(keepAdhkar, 4000);
   const back = L.start();
   if (back) { toast(`أُعيدت إلى ختمتك ${pagesN(back)} قرأتها قبل ربط هذا الجهاز`); if (shown === 'home') home(); else if (shown === 'm') R.repaint(); }
 }
