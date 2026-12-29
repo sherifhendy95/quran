@@ -15,7 +15,7 @@ function mergeKhatma(a, b) {
     if (v !== undefined) read[p] = v;
     if (ta || tb) ch[p] = Math.max(ta, tb);
   }
-  const plan = k => ({ plan: k.plan, start: k.start, startPage: k.startPage, planT: k.planT ?? 0 });
+  const plan = k => ({ plan: k.plan, start: k.start, startPage: k.startPage, ...Object.fromEntries(['name', 'remind', 'repeat', 'again'].filter(x => k[x] !== undefined).map(x => [x, k[x]])), planT: k.planT ?? 0 });
   return { ...later(plan(a), a.planT, plan(b), b.planT), read: sorted(read), ch: sorted(ch) };
 }
 

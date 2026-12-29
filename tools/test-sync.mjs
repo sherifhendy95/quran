@@ -30,6 +30,8 @@ for (let i = 0; i < 4000; i++) {
 const phone = { ...empty(), kt: 5, khatma: K({ read: { 1: 'x', 2: 'x' }, ch: { 1: 10, 2: 11 } }), stop: { kind: 'stop', p: 2, a: 8 }, stopT: 20 };
 const ipad = { ...empty(), kt: 5, khatma: K({ read: { 3: 'y' }, ch: { 3: 12, 2: 30 } }) }; // أزال قراءة الصفحة 2 لاحقًا
 let m = M(phone, ipad); assert.deepEqual(m.khatma.read, { 1: 'x', 3: 'y' }); assert.equal(m.stop.a, 8);
+// اسم الختمة وتذكيرها واستمرارها تتبع آخر تعديل
+m = M({ ...phone, khatma: { ...phone.khatma, name: 'أ', repeat: false, planT: 9 } }, { ...ipad, khatma: { ...ipad.khatma, name: 'ب', repeat: true, planT: 3 } }); assert.deepEqual([m.khatma.name, m.khatma.repeat], ['أ', false]);
 // آيباد جديد بلا ختمة لا يمسح ختمة الموبايل
 eq(M(empty(), phone, true).khatma.read, phone.khatma.read);
 // آيباد بختمة أحدث بدأت قبل الربط: ختمة الملف هي المعتمدة عند أول ربط

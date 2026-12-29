@@ -1,5 +1,5 @@
 // حفظ حالة القارئ على الجهاز
-import { dayKey, wirdFor, newKhatma } from './wird.js';
+import { dayKey, wirdFor, newKhatma, nextKhatma } from './wird.js';
 
 const KEY = 'mushaf.v1';
 const defaults = () => ({
@@ -48,7 +48,14 @@ addEventListener('storage', (e) => { if (e.key === KEY) { S = read(); for (const
 export const today = () => dayKey();
 export const wird = () => (S.khatma ? wirdFor(S.khatma, today()) : null);
 
-export function startKhatma(plan, startPage) { S.khatma = newKhatma(plan, startPage, today()); S.kt = Date.now(); save(); }
+// extra: { name, remind, repeat }
+export function startKhatma(plan, startPage, extra = {}) { S.khatma = { ...newKhatma(plan, startPage, today()), ...extra }; S.kt = Date.now(); save(); }
+export function describeKhatma(extra) { Object.assign(S.khatma, extra); S.khatma.planT = Date.now(); save(); }
+// ختمة مستمرة اكتملت: تُسجل وتبدأ التالية بالخطة نفسها
+export function renewKhatma(name) {
+  const k = S.khatma; if (!k?.repeat || !wird().khatmaDone) return false;
+  closeKhatma(); S.khatma = { ...nextKhatma(k, today()), ...(name ? { name } : {}) }; S.kt = Date.now(); save(); return true;
+}
 export function cancelKhatma() { S.khatma = null; S.kt = Date.now(); save(); }
 // القارئ يحدد أين وصل: ما قبل الصفحة مقروء، وما كان مقروءًا بعدها متصلًا بها يعود غير مقروء
 function moveTo(k, page) {
@@ -61,7 +68,7 @@ function moveTo(k, page) {
 }
 export function reached(k = S.khatma) { let p = 0; while (k.read[p + 1] !== undefined) p++; return p; }
 export function setReached(page) { moveTo(S.khatma, page); syncDone(); save(); }
-const samePlan = (a, b) => a.mode === b.mode && a.days === b.days && a.pages === b.pages && a.from === b.from && a.to === b.to;
+const samePlan = (a, b) => a.mode === b.mode && a.days === b.days && a.pages === b.pages && !a.cut === !b.cut && a.from === b.from && a.to === b.to;
 // حفظ الخطة نفسها لا يعيد عدّ أيامها من اليوم
 export const planChanged = plan => !samePlan(plan, S.khatma.plan);
 // الورد الذي ستعطيه الخطة لو حُفظت، بحساب صفحة الأدوات نفسه
@@ -74,7 +81,7 @@ export function preview(plan, page) {
 }
 export function changePlan(plan) {
   // تغيير الخطة لا يمس الصفحات المقروءة، ويبدأ عدّ الأيام من اليوم أو من تاريخ البداية المختار
-  S.khatma.plan = plan; S.khatma.start = plan.from ?? today(); S.khatma.planT = Date.now();
+  delete S.khatma.again; S.khatma.plan = plan; S.khatma.start = plan.from ?? today(); S.khatma.planT = Date.now();
   let first = 1; while (first < 604 && S.khatma.read[first]) first++;
   S.khatma.startPage = first; syncDone(); save();
 }
@@ -90,7 +97,7 @@ export const isReadToday = p => Boolean(S.log[today()]?.r.includes(p));
 function syncDone() {
   const t = today(), w = wird();
   if (!S.log[t]) return;
-  if (w?.complete) S.log[t].d = 1; else delete S.log[t].d;
+  if (w?.complete) S.log[t].d = 1; else if (!w?.early) delete S.log[t].d; // من أتم ختمته اليوم وبدأت التالية من الغد فقد أتم ورده
 }
 // يعيد true إن اكتمل ورد اليوم بهذه القراءة
 export function markRead(pages) {
@@ -102,7 +109,7 @@ export function markRead(pages) {
   }
   if (S.stop && pages.includes(S.stop.p)) S.stop.passed = true;
   syncDone(); save();
-  return !was && Boolean(S.log[t].d);
+  return !was && Boolean(S.log[t].d) && S.khatma?.plan.mode !== 'free';
 }
 export function unmarkRead(pages) {
   const t = today(), now = Date.now(), day = S.log[t];

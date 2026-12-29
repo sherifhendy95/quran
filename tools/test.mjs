@@ -83,6 +83,55 @@ assert.equal(W.streak({ [day(0)]: { d: 1 }, [day(1)]: { d: 1 } }, day(2)), 2);
 assert.equal(W.streak({ [day(0)]: { d: 1 } }, day(2)), 0);
 assert.equal(W.daysBetween('2026-03-28', '2026-03-30'), 2);
 
+// الخطط المقسومة: كل يوم ينتهي بآخر سورة، أو جزء، أو حزب، أو بنصف حزب الصحابة أو ثلثه
+{
+  const ends = starts => starts.map(a => (Q.pages.includes(Q.ayahs[a]) ? K.pageOf(a) - 1 : K.pageOf(a))), C = W.CUTS;
+  const surahEnds = new Set([...ends(Q.surahFirst.slice(1)), 604]);
+  for (const n of [3, 5, 7, 10, 15]) assert.ok(C[n].every(p => surahEnds.has(p)), `cut ${n}`);
+  assert.deepEqual(C[7], [...ends([4, 9, 16, 25, 36, 49].map(s => Q.surahFirst[s])), 604]); // المائدة، يونس، الإسراء، الشعراء، الصافات، ق
+  assert.deepEqual(C[30], [...ends(Array.from({ length: 29 }, (_, i) => K.juzStartAyah(i + 2))), 604]);
+  assert.deepEqual(C[60], [...ends(Array.from({ length: 59 }, (_, i) => K.hizbStart(i + 2))), 604]);
+  assert.deepEqual([C[14].filter((_, i) => i % 2), C[21].filter((_, i) => i % 3 === 2)], [C[7], C[7]]);
+  for (const [n, c] of Object.entries(C)) {
+    const plan = { mode: 'days', days: +n, cut: true }, kk = W.newKhatma(plan, 1, D);
+    assert.equal(c.length, +n); assert.ok(c.every((p, i) => p > (c[i - 1] ?? 0))); assert.equal(c.at(-1), 604);
+    for (let d = 0; d < n; d++) { // من التزم قرأ قسم كل يوم وختم في موعده
+      const x = W.wirdFor(kk, day(d)); assert.deepEqual([x.pages[0], x.pages.at(-1), x.finish], [(c[d - 1] ?? 0) + 1, c[d], day(n - 1)]);
+      x.pages.forEach((p) => { kk.read[p] = day(d); }); assert.ok(W.wirdFor(kk, day(d)).complete);
+      const pt = W.petals(kk, day(d)); assert.equal(pt.now, d + 1); assert.ok(pt.days[d].done === pt.days[d].size);
+    }
+    assert.ok(W.wirdFor(kk, day(n - 1)).khatmaDone);
+  }
+  const plan = { mode: 'days', days: 7, cut: true }; let kk = W.newKhatma(plan, 1, D), x = W.wirdFor(kk, day(1));
+  assert.deepEqual([x.pages[0], x.pages.at(-1), x.finish], [1, 207, day(6)]); // يوم فائت يُضاف إلى التالي
+  for (let p = 1; p <= 150; p++) kk.read[p] = D; // سبق خطته
+  x = W.wirdFor(kk, D); assert.ok(x.complete); x = W.wirdFor(kk, day(1)); assert.deepEqual([x.pages[0], x.pages.at(-1)], [151, 207]);
+  for (let p = 151; p <= 207; p++) kk.read[p] = D;
+  x = W.wirdFor(kk, day(1)); assert.deepEqual([x.pages[0], x.pages.at(-1), x.finish], [208, 281, day(5)]);
+  x = W.wirdFor(kk, day(20)); assert.deepEqual([x.pages[0], x.pages.at(-1), x.daysLeft < 1], [208, 281, true]);
+  kk = W.newKhatma(plan, 300, D); x = W.wirdFor(kk, D); assert.deepEqual([x.pages[0], x.pages.at(-1), x.finish], [300, 366, day(3)]);
+  // بلا موعد
+  kk = W.newKhatma({ mode: 'free' }, 1, D); x = W.wirdFor(kk, D); assert.deepEqual([x.pages, x.next, x.finish, x.complete], [[], 1, null, false]);
+  kk.read[1] = D; x = W.wirdFor(kk, D); assert.deepEqual([x.next, x.complete, W.petals(kk, D).days.length], [2, true, 30]);
+  // المستمرة
+  kk = { ...W.newKhatma(W.datesPlan(D, day(9)), 1, D), name: 'س', repeat: true, remind: { at: '16:00' } }; for (let p = 1; p <= 604; p++) kk.read[p] = day(8);
+  let nx = W.nextKhatma(kk, day(8)); assert.deepEqual([nx.plan, nx.start, Object.keys(nx.read).length, nx.name, nx.repeat, W.wirdFor(nx, day(8)).early], [{ mode: 'days', days: 10 }, day(9), 0, 'س', true, true]);
+  assert.equal(W.nextKhatma(kk, day(12)).start, day(12));
+}
+// المواقيت والتذكير. القيم المرجعية من مكتبة adhan
+{
+  const N = await import('../js/remind.js'), hm = (key, loc, zone) => Object.values(N.prayerTimes(key, loc, zone));
+  const near = (a, b) => a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) <= 2, `${a} / ${b}`));
+  near(hm('2026-12-29', { lat: 25.2, lng: 55.27 }, 'Asia/Dubai'), [101, 501, 679, 819, 901]);
+  near(hm('2026-06-21', { lat: 30.04, lng: 31.24 }, 'Africa/Cairo'), [68, 598, 812, 1019, 1113]);
+  near(hm('2026-03-10', { lat: 21.42, lng: 39.83 }, 'Asia/Riyadh'), [138, 571, 775, 928, 1018]);
+  near(hm('2026-10-01', { lat: -33.87, lng: 151.21 }, 'Australia/Sydney'), [-351, 106, 317, 478, 557]);
+  const c = N.prayerICS('asr', { lat: 25.2, lng: 55.27 }, 'Asia/Dubai', '2026-12-29', 7);
+  assert.equal(c.match(/BEGIN:VEVENT/g).length, 7); assert.ok(c.includes('UID:wird-2027-01-04@mushaf'));
+  assert.equal(N.prayerICS('fajr', { lat: 30, lng: 31 }, 'Africa/Cairo', D, null).match(/BEGIN:VEVENT/g).length, 90);
+  assert.ok(N.dailyICS('16:00', D, 30).includes('DTSTART:20260301T160000') && N.dailyICS('16:00', D, 30).includes('COUNT=30'));
+}
+
 // معاني الكلمات: كل كلمة مذكورة في آيتها، والآيات بلا معانٍ قيمتها 0
 const G = json('data/words.json');
 assert.equal(G.length, 6236); assert.equal(G.filter(Boolean).length, 5072);
