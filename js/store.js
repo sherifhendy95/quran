@@ -64,7 +64,7 @@ export function setReached(page) { moveTo(S.khatma, page); syncDone(); save(); }
 const samePlan = (a, b) => a.mode === b.mode && a.days === b.days && a.pages === b.pages && a.from === b.from && a.to === b.to;
 // حفظ الخطة نفسها لا يعيد عدّ أيامها من اليوم
 export const planChanged = plan => !samePlan(plan, S.khatma.plan);
-// الورد الذي ستعطيه الخطة لو حُفظت، بحساب الصفحة الرئيسية نفسه
+// الورد الذي ستعطيه الخطة لو حُفظت، بحساب صفحة الأدوات نفسه
 export function preview(plan, page) {
   if (!S.khatma) return wirdFor(newKhatma(plan, page, today()), today());
   const k = structuredClone(S.khatma);

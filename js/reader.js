@@ -86,7 +86,7 @@ function leafHTML(p) {
   const mark = `<button class="ribbon" type="button" data-mark="${p}" aria-pressed="${on}" aria-label="علامة على صفحة ${ar(p)}"><svg viewBox="0 0 20 34"><path d="M3 0H17V31L10 24.500 3 31z"/></svg></button>`;
   const name = `<button class="lname" type="button" data-index="surahs" aria-label="سورة ${title}، افتح الفهرس">${title}</button>`, juz = `<button class="ljuz" type="button" data-index="juz" aria-label="الجزء ${ar(K.juzOfPage(p))}، افتح فهرس الأجزاء">الجزء ${ar(K.juzOfPage(p))}</button>`;
   const q = K.quarterOn(p);
-  const mid = `<span class="lmid"><button class="lhome" type="button" aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية"><svg aria-hidden="true"><use href="#i-day"/></svg></button><button class="ltools" type="button" aria-label="إظهار الأدوات" title="إظهار الأدوات"><svg aria-hidden="true"><use href="#i-dots"/></svg></button></span>`;
+  const mid = `<span class="lmid"><button class="lhome" type="button" aria-label="صفحة الأدوات" title="صفحة الأدوات"><svg aria-hidden="true"><use href="#i-day"/></svg></button><button class="ltools" type="button" aria-label="إظهار شريط القراءة" title="إظهار شريط القراءة"><svg aria-hidden="true"><use href="#i-dots"/></svg></button></span>`;
   // سُمك حافة الورق يتبع ما مضى يمينًا وما بقي يسارًا
   const sheets = 1 + Math.round(5 * (right ? p : TOTAL_PAGES - p) / TOTAL_PAGES);
   return `<section class="leaf ${right ? 'r' : 'l'}" style="--n:${sheets}">
@@ -141,7 +141,7 @@ function ribbons() {
 }
 function markPage(p) {
   const before = S.stop;
-  if (togglePageMark(p, K.ayahOnPage(p))) toast(`وُضعت علامة على صفحة ${ar(p)}، تجدها في الصفحة الرئيسية`);
+  if (togglePageMark(p, K.ayahOnPage(p))) toast(`وُضعت علامة على صفحة ${ar(p)}، تجدها في صفحة الأدوات`);
   else toast(`أُزيلت علامة صفحة ${ar(p)}`, { label: 'تراجع', ms: 5000, run: () => { if (!isPageMarked(p)) togglePageMark(p, K.ayahOnPage(p)); setStop(before); ribbons(); } });
   ribbons(); chrome();
 }

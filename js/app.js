@@ -25,7 +25,7 @@ function openPage(p) { R.goPage(p); go('#/m'); }
 function openAyah(a, keep = false) { go('#/m'); R.goAyah(a, keep); }
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
 
-/* ================= الرئيسية ================= */
+/* ================= الأدوات ================= */
 function home() {
   const w = wird(), pos = S.pos, now = new Date();
   let hijri = ''; try { hijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { day: 'numeric', month: 'long', year: 'numeric' }).format(now); } catch { /* غير مدعوم */ }
@@ -137,7 +137,7 @@ function daysHTML() {
   return `<section class="days"><h2>آخر أربعة أسابيع</h2><p>${n ? `أتممت الورد ${count(n, 'يومًا واحدًا', 'يومين متتاليين', 'أيام متتالية', 'يومًا متتاليًا')}.` : 'أتمم ورد اليوم لتبدأ سلسلة جديدة.'}${S.finished.length ? ` ختمت المصحف ${count(S.finished.length, 'مرة واحدة', 'مرتين', 'مرات', 'مرة')} هنا.` : ''}</p><ol>${out.join('')}</ol></section>`;
 }
 
-/* نموذج الخطة، في الصفحة الرئيسية وفي نافذة التعديل */
+/* نموذج الخطة، في صفحة الأدوات وفي نافذة التعديل */
 function planForm(edit) {
   const p = S.khatma?.plan ?? { mode: 'days', days: 30 }, m = p.to ? 'dates' : p.mode;
   const from = p.from || (p.mode === 'days' && S.khatma?.start) || today(), to = p.to ?? addDays(from, (p.days ?? 30) - 1);
@@ -265,7 +265,7 @@ async function settings() {
       <div class="opt"><span>المظهر</span>${choice('theme', [['light', 'نهاري'], ['dark', 'ليلي'], ['auto', 'حسب الجهاز']])}</div>
       <div class="opt"><span>الألوان</span>${choice('look', [['gold', 'ذهبي'], ['white', 'أبيض'], ['sage', 'أخضر']])}</div>
       <div class="opt"><span>تقليب الصفحات</span>${choice('turn', [['slide', 'متحرك'], ['none', 'بلا حركة']])}</div>
-      <div class="opt"><span>شريط الأدوات</span>${choice('bar', [['auto', 'يختفي بعد ٣ ثوانٍ'], ['fixed', 'ثابت']])}</div>
+      <div class="opt"><span>شريط القراءة</span>${choice('bar', [['auto', 'يختفي بعد ٣ ثوانٍ'], ['fixed', 'ثابت']])}</div>
       <div class="opt"><span>عرض الصفحة</span>${choice('view', [['mushaf', 'كالمصحف'], ['big', 'خط كبير']])}</div>
       <div class="opt"><span>عدد الصفحات المعروضة</span>${choice('pages', [['auto', 'حسب الجهاز'], ['one', 'صفحة'], ['two', 'صفحتان']])}</div>
       <label class="opt"><span>حجم الخط الكبير</span><input type="range" name="big" min="24" max="52" step="2" value="${s.big}"></label>
@@ -275,7 +275,7 @@ async function settings() {
       <label class="opt"><span>إبقاء الشاشة مضاءة أثناء القراءة</span><input type="checkbox" name="awake"${s.awake ? ' checked' : ''}></label></section>
     <section><h2>الورد والمتابعة</h2>
       <div class="opt"><span>متى تُحسب الصفحة مقروءة؟</span>${choice('count', [['turn', 'عند صفحها'], ['manual', 'يدويًا']])}</div>
-      <p class="muted">الصفحة التي تقف عليها لا تُحسب حتى تنتقل منها إلى التالية. ويمكنك دائمًا وضع علامة القراءة أو إزالتها من شريط الأدوات.</p>
+      <p class="muted">الصفحة التي تقف عليها لا تُحسب حتى تنتقل منها إلى التالية. ويمكنك دائمًا وضع علامة القراءة أو إزالتها من شريط القراءة.</p>
       ${w ? `<div class="opt"><span>الخطة: ${planName(S.khatma.plan)}</span><button class="btn quiet" type="button" id="s-plan">عدّل الخطة</button></div>
       <div class="opt"><span>إلغاء الختمة الحالية</span><button class="btn quiet danger" type="button" id="s-reset">ألغِ الختمة</button></div>` : '<div class="opt"><span>لم تبدأ ختمة بعد</span><a class="btn quiet" href="#/">أنشئ وردًا</a></div>'}
       <div class="opt"><label for="s-time">تذكير يومي عبر تقويم جهازك</label><span class="pair"><input type="time" id="s-time" value="${s.reminder}"><button class="btn quiet" type="button" id="s-ics">أضف للتقويم</button></span></div></section>
