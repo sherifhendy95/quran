@@ -266,7 +266,7 @@ async function settings() {
       <div class="opt"><span>تقليب الصفحات</span>${choice('turn', [['slide', 'متحرك'], ['none', 'بلا حركة']])}</div>
       <div class="opt"><span>شريط الأدوات</span>${choice('bar', [['auto', 'يختفي بعد ٣ ثوانٍ'], ['fixed', 'ثابت']])}</div>
       <div class="opt"><span>عرض الصفحة</span>${choice('view', [['mushaf', 'كالمصحف'], ['big', 'خط كبير']])}</div>
-      <div class="opt"><span>عدد الصفحات المعروضة</span>${choice('pages', [['one', 'صفحة'], ['two', 'صفحتان'], ['auto', 'حسب الشاشة']])}</div>
+      <div class="opt"><span>عدد الصفحات المعروضة</span>${choice('pages', [['auto', 'حسب الجهاز'], ['one', 'صفحة'], ['two', 'صفحتان']])}</div>
       <label class="opt"><span>حجم الخط الكبير</span><input type="range" name="big" min="24" max="52" step="2" value="${s.big}"></label>
       <p class="sample q" id="s-big">${K.basmala()}</p>
       <label class="opt"><span>حجم خط التفسير</span><input type="range" name="tafsir" min="15" max="28" value="${s.tafsir}"></label>

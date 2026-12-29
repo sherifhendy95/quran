@@ -7,7 +7,7 @@ import { $, $$, esc, toast, theme } from './ui.js';
 const box = $('#slides'), root = $('#reader');
 const { ar, PAGE_EM, TOTAL_PAGES } = K;
 const BIG_TWO = 700, TIGHT = .07; // تقريب الكلمات بوحدة em
-let spread = false, big = false, cur = 0, page = 1, active = false, pulse = null;
+let spread = false, fits = false, big = false, cur = 0, page = 1, active = false, pulse = null;
 let slides = new Map(), count = 0; // الصفحات القريبة فقط موجودة في الوثيقة
 let selected = null, onAyah = () => {}, onTurn = () => {};
 let elapsed = 0, skip = false, posDone = false, last = 0;
@@ -160,7 +160,8 @@ function layout() {
   const room = (head, foot, spare) => h - parseFloat(probe.paddingTop) - head - foot - spare;
   let head = roomy ? 32 : 36, foot = (bare ? 42 : 8) + inset, free = room(head, foot, roomy ? 6 : 2), byH = free / 15 / 1.62;
   // الخط الكبير يحتاج شاشة عريضة ليتسع لصفحتين
-  spread = big ? mode === 'two' && w >= BIG_TWO : mode === 'auto' ? w > h * 1.15 && Math.min(byH, twoW) >= 17 : mode === 'two';
+  fits = w > h * 1.15 && Math.min(byH, twoW) >= 17;
+  spread = big ? mode === 'two' && w >= BIG_TWO : mode === 'auto' ? fits : mode === 'two';
   // الشاشة العريضة: الارتفاع هو ما يحد الخط، فالرأس والذيل أضيق ما يمكن. ورقما الصفحتين على جانبي شريط الهوم فلا يحتاجان الارتفاع فوقه
   if (spread && roomy && w > h) { head = 24; foot = bare ? 36 : 4; free = room(head, foot, 2); byH = free / 15 / 1.62; }
   const side = spread ? side2 : side1, byW = spread ? twoW : (w - side * 2) / PAGE_EM;
@@ -538,7 +539,9 @@ export function setup(handlers) {
   $('#r-pages').onclick = () => {
     const keep = currentPages().includes(S.pos?.page) ? S.pos.page : currentPages()[0];
     if (big && box.clientWidth < BIG_TWO) set('view', 'mushaf'); // لا تتسع الشاشة لصفحتين بخط كبير
-    set('pages', spread ? 'one' : 'two'); page = keep; layout(); resetTimer();
+    // العودة إلى ما يناسب الجهاز تعيد الإعداد إلى «حسب الجهاز»، فلا يثبت العرض بعد تدوير الشاشة
+    const two = !spread, own = S.settings.view !== 'big' && fits;
+    set('pages', two === own ? 'auto' : two ? 'two' : 'one'); page = keep; layout(); resetTimer();
     if (spread && box.clientWidth < 600) toast('أدر الهاتف بالعرض لتكبر الصفحتان');
   };
   $('#r-view').onclick = handlers.view;

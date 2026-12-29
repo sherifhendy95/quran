@@ -4,7 +4,7 @@ import { dayKey, wirdFor, newKhatma } from './wird.js';
 const KEY = 'mushaf.v1';
 const defaults = () => ({
   v: 1,
-  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', big: 32, tafsir: 19, count: 'turn', turn: 'slide', bar: 'auto', look: 'gold', tab: 'tafsir', awake: true, reminder: '20:00' },
+  settings: { theme: 'auto', view: 'mushaf', pages: 'auto', pagesV: 1, big: 32, tafsir: 19, count: 'turn', turn: 'slide', bar: 'auto', look: 'gold', tab: 'tafsir', awake: true, reminder: '20:00' },
   pos: null,        // آخر صفحة عُرضت: { page }
   stop: null,       // آخر موضع وضعه القارئ: { kind: 'stop' | 'mark', p, a, passed }
   marks: [],        // آيات: [{ a, t }]
@@ -25,6 +25,8 @@ function merge(raw) {
   const out = { ...d, ...raw, settings: { ...d.settings, ...raw?.settings } };
   delete out.settings.dwell; delete out.settings.dwellSet; delete out.settings.hint; delete out.settings.tools; // إعدادات إصدارات سابقة
   if (out.settings.turn === 'paper') out.settings.turn = 'slide';
+  // زر الصفحتين في الإصدارات السابقة كان يثبّت العرض على كل الاتجاهات. يعود مرة واحدة إلى «حسب الجهاز»
+  if (raw?.settings?.pages === 'two' && !raw.settings.pagesV) out.settings.pages = 'auto';
   if (raw && raw.stop === undefined) { // موضع محفوظ من إصدار سابق
     if (raw.pos?.ayah != null) out.stop = { kind: 'stop', p: raw.pos.page, a: raw.pos.ayah };
     else if (raw.pageMarks?.[0]) out.stop = { kind: 'mark', p: raw.pageMarks[0].p, a: null };
