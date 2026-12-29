@@ -100,7 +100,7 @@ $('#t-stop').onclick = () => {
   const on = !isStop(ayah), before = S.stop;
   setStop(on ? { kind: 'stop', p: K.pageOf(ayah), a: ayah } : null);
   R.paintStop(); paintMark();
-  if (on) toast('حُفظ موضع التوقف، تجده في صفحة اليوم');
+  if (on) toast('حُفظ موضع التوقف، تجده في الصفحة الرئيسية');
   else toast('أُزيل موضع التوقف', { label: 'تراجع', ms: 5000, run: () => { setStop(before); R.paintStop(); if (ayah !== null) paintMark(); } });
 };
 const LISTEN = { idle: ['استماع', '#i-play'], loading: ['إلغاء', '#i-x'], playing: ['إيقاف مؤقت', '#i-pause'], paused: ['متابعة', '#i-play'] };

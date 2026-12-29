@@ -22,10 +22,10 @@ const daysN = n => count(n, 'يوم واحد', 'يومان', 'أيام', 'يوم
 const nameOnPage = p => K.Q.surahs[K.surahOf(K.firstAyahOn(p))].name;
 
 function openPage(p) { R.goPage(p); go('#/m'); }
-function openAyah(a) { go('#/m'); R.goAyah(a); }
+function openAyah(a, keep = false) { go('#/m'); R.goAyah(a, keep); }
 function go(h) { if (location.hash === h) route(); else location.hash = h; }
 
-/* ================= اليوم ================= */
+/* ================= الرئيسية ================= */
 function home() {
   const w = wird(), pos = S.pos, now = new Date();
   let hijri = ''; try { hijri = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { day: 'numeric', month: 'long', year: 'numeric' }).format(now); } catch { /* غير مدعوم */ }
@@ -46,8 +46,8 @@ function home() {
     ${daysHTML()}
   </div>`;
   $('#h-theme').onclick = () => theme.toggle();
-  $('#h-resume').onclick = () => (stop ? openAyah(at) : openPage(page));
-  for (const b of $$('[data-ayah]', view)) b.onclick = () => openAyah(+b.dataset.ayah);
+  $('#h-resume').onclick = () => (stop ? openAyah(at, true) : openPage(page));
+  for (const b of $$('[data-ayah]', view)) b.onclick = () => openAyah(+b.dataset.ayah, true);
   for (const b of $$('[data-page]', view)) b.onclick = () => openPage(+b.dataset.page);
   bindPlan(view, (plan, start) => { startKhatma(plan, start); toast('بدأت الختمة، بالتوفيق'); home(); });
   const edit = $('#h-plan'); if (edit) edit.onclick = editPlan;
@@ -208,7 +208,7 @@ function indexView(tab = 'surahs') {
     const x = e.target.closest('[data-page],[data-ayah],[data-del],[data-delp]'); if (!x) return;
     if (x.dataset.del) { toggleMark(+x.dataset.del); paint(); toast('أُزيلت العلامة'); return; }
     if (x.dataset.delp) { togglePageMark(+x.dataset.delp); paint(); toast('أُزيلت العلامة'); return; }
-    if (x.dataset.ayah) openAyah(+x.dataset.ayah); else openPage(+x.dataset.page);
+    if (x.dataset.ayah) openAyah(+x.dataset.ayah, tab === 'marks' && !query.trim()); else openPage(+x.dataset.page);
   };
   paint();
 }

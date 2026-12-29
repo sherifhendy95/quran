@@ -7,7 +7,7 @@ import { $, $$, esc, toast, theme } from './ui.js';
 const box = $('#slides'), root = $('#reader');
 const { ar, PAGE_EM, TOTAL_PAGES } = K;
 const BIG_TWO = 700, TIGHT = .07; // تقريب الكلمات بوحدة em
-let spread = false, fits = false, big = false, cur = 0, page = 1, active = false, pulse = null;
+let spread = false, fits = false, big = false, cur = 0, page = 1, active = false, pulse = null, lit = null;
 let slides = new Map(), count = 0; // الصفحات القريبة فقط موجودة في الوثيقة
 let selected = null, onAyah = () => {}, onTurn = () => {};
 let elapsed = 0, skip = false, posDone = false, last = 0;
@@ -102,7 +102,7 @@ export function redraw(p) {
   const list = $$(`.pg[data-p="${p}"]`, box).filter(el => el.classList.contains('print') !== G.ready(p) || el.classList.contains('hold'));
   for (const el of list) el.outerHTML = textHTML(p);
   if (list.length && selected !== null) for (const el of slides.values()) paint(el);
-  if (list.length) paintStop();
+  if (list.length) { paintStop(); paintLit(); }
 }
 function slide(i) {
   let el = slides.get(i);
@@ -112,6 +112,7 @@ function slide(i) {
     el.innerHTML = `<div class="scroll">${pagesOf(i).map(leafHTML).join('')}</div>`;
     slides.set(i, el); box.append(el);
     if (selected !== null) paint(el);
+    paintLit(el);
   }
   return el;
 }
@@ -140,7 +141,7 @@ function ribbons() {
 }
 function markPage(p) {
   const before = S.stop;
-  if (togglePageMark(p, K.ayahOnPage(p))) toast(`وُضعت علامة على صفحة ${ar(p)}، تجدها في صفحة اليوم`);
+  if (togglePageMark(p, K.ayahOnPage(p))) toast(`وُضعت علامة على صفحة ${ar(p)}، تجدها في الصفحة الرئيسية`);
   else toast(`أُزيلت علامة صفحة ${ar(p)}`, { label: 'تراجع', ms: 5000, run: () => { if (!isPageMarked(p)) togglePageMark(p, K.ayahOnPage(p)); setStop(before); ribbons(); } });
   ribbons(); chrome();
 }
@@ -428,6 +429,7 @@ const remember = () => { try { sessionStorage.setItem('page', page); } catch { /
 // وصل القارئ إلى عرض مجاور بالتقليب
 function settle(i) {
   if (i === cur) return;
+  unlight();
   const read = i === cur + 1 && turned(cur);
   cur = i; page = pagesOf(i)[0]; remember();
   if (read) setPos(page); // القارئ انتقل إليها قراءةً، فهي موضعه الآن
@@ -435,6 +437,7 @@ function settle(i) {
 }
 export function goPage(p, smooth = false) {
   page = Math.min(TOTAL_PAGES, Math.max(1, p)); remember();
+  unlight();
   if (!active || !count) return;
   finish();
   const i = slideOf(page);
@@ -442,15 +445,24 @@ export function goPage(p, smooth = false) {
   if (i !== cur) { cur = i; resetTimer(); }
   window_(i); chrome();
 }
-export function goAyah(a, flash = true) {
+// keep: تظليل خفيف يبقى على الآية حتى يقلب القارئ الصفحة أو يضغط عليها. وبدونه ومضة قصيرة
+export function goAyah(a, keep = false) {
   goPage(K.pageOf(a));
-  if (flash) { pulse = a; showPulse(); }
+  if (keep) { lit = a; paintLit(); }
+  pulse = a; showPulse();
+}
+function paintLit(scope = box) {
+  if (lit !== null) for (const e of $$(`[data-a="${lit}"]`, scope)) e.classList.add('lit');
+}
+function unlight() {
+  if (lit === null) return;
+  lit = null; for (const e of $$('.a.lit', box)) e.classList.remove('lit');
 }
 function showPulse() {
   const el = slides.get(cur);
   if (pulse === null || !active || !el) return;
   const els = $$(`[data-a="${pulse}"]`, el);
-  els.forEach((e) => { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); });
+  if (pulse !== lit) els.forEach((e) => { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); });
   if (els[0]) { reveal(els[0], el.firstChild); pulse = null; }
 }
 // تمرير رأسي داخل الصفحة فقط إن كانت أطول من الشاشة
@@ -496,7 +508,7 @@ export function leave(browsing = false) {
   finish();
   // لا صفحة بعد الأخيرة تُصفح إليها، فتُحسب عند الخروج منها
   if (!browsing && active && count && cur === count - 1) turned(cur);
-  active = false; root.hidden = true; clearTimeout(idle); wake(false);
+  active = false; unlight(); root.hidden = true; clearTimeout(idle); wake(false);
 }
 export function setPage(p) { page = p; }
 export function refresh() { laid = ''; layout(); }
@@ -505,6 +517,7 @@ export function setup(handlers) {
   onAyah = handlers.ayah; onTurn = handlers.turn;
   box.addEventListener('click', (e) => {
     if (swallow) { swallow = false; return; } // نهاية سحب لا ضغطة
+    if (!e.target.closest('.leaf > header')) unlight();
     const m = e.target.closest('[data-mark]'), a = e.target.closest('.a');
     const x = e.target.closest('[data-index]');
     if (m) markPage(+m.dataset.mark);
