@@ -17,7 +17,8 @@ export const coming = p => wanted.has(p) && performance.now() - wanted.get(p) < 
 
 /* ---------- التحميل ---------- */
 // الأقرب إلى الصفحة المفتوحة أولًا، ثم بقية المصحف للحفظ
-let queue = [], rest = [], busy = 0, held = false;
+let queue = [], rest = [], busy = 0, held = false, quiet = 0, lull;
+export const hush = () => { quiet = performance.now() + 1500; };
 export function want(list) {
   if (!shapes) return;
   queue = [...new Set(list)].filter(p => p >= 1 && p <= TOTAL && !pages.has(p));
@@ -33,7 +34,10 @@ function pump() {
     queue = queue.filter(x => x !== p); loading.add(p); busy++;
     load(p).then(() => { failed.delete(p); }, () => { failed.set(p, (failed.get(p) ?? 0) + 1); }).then(() => { busy--; loading.delete(p); wanted.delete(p); onReady(p); pump(); });
   }
-  while (busy < 4 && !queue.length && !held && rest.length) {
+  // الحفظ في الخلفية يفسح الطريق للتقليب
+  const wait = quiet - performance.now();
+  if (wait > 0) { clearTimeout(lull); if (rest.length) lull = setTimeout(pump, wait + 20); return; }
+  while (busy < 2 && !queue.length && !held && rest.length) {
     const p = rest.shift(); busy++;
     bytes(p).then(() => { tries = 0; }, () => { rest.unshift(p); hold(); }).then(() => { busy--; if (!rest.length) finish(); pump(); });
   }

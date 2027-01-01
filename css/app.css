@@ -145,15 +145,17 @@ input[type=range] { accent-color: var(--turq); width: 100%; height: 32px; }
 .readbtn { min-width: 44px; justify-content: center; font-size: 13.500px; color: var(--soft); } @media (max-width: 699px) { #r-readlabel { position: absolute; clip-path: inset(50%); } }
 .slides { position: relative; flex: 1; min-height: 0; overflow: hidden; isolation: isolate; touch-action: pan-y; user-select: none; -webkit-user-select: none; background: var(--paper); }
 /* المجاورة مرسومة سلفًا تحت الحالية، فيبدأ التقليب فورًا */
-.slide { position: absolute; inset: 0; z-index: 0; background: var(--paper); will-change: transform; } .slide.up { z-index: 3; } .slide.far { visibility: hidden; }
-.fold { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; } .fold.moving { z-index: 5; } .fold:not(.moving) :is(.crease, .shine) { display: none; }
-.cut { position: absolute; left: 0; will-change: transform; } .moving .cut { top: calc(var(--d) * -1); width: var(--d); height: calc(var(--d) * 2); transform-origin: 0 50%; overflow: hidden; } .in { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; will-change: transform; } .moving .in { top: var(--d); }
+.slide { position: absolute; inset: 0; z-index: 0; will-change: transform; } .slide.up { z-index: 3; } .slide.top { z-index: 4; } .slide.under { z-index: 1; } .slide.far { visibility: hidden; }
+.fold { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; } .fold.moving { z-index: 5; } .fold:not(.moving, .one) :is(.crease, .shine) { display: none; }
+.cut { position: absolute; left: 0; will-change: transform; } :is(.moving .cut, .one .cut, .reader:not(.two) .slide) { inset: auto; left: 0; top: calc(var(--d) * -1); width: var(--d); height: calc(var(--d) * 2); transform-origin: 0 50%; overflow: hidden; } .in { position: absolute; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; will-change: transform; } :is(.moving, .one, .reader:not(.two) .slide) .in { top: var(--d); }
 .sheetp { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; overflow: hidden; background: var(--paper); } .sheetp[data-at=l], .sheetp[data-at=r] { width: 50%; } .sheetp[data-at=r] { left: 50%; } .sheetp[data-at=off] { left: 100%; background: color-mix(in srgb, var(--paper) 95%, rgb(var(--fold))); }
 .moving .verso { box-shadow: 0 0 34px rgb(var(--fold) / .34), 0 0 5px rgb(var(--fold) / .2); }
-.shine, .crease { position: absolute; left: 0; top: calc(var(--d) * -1); height: calc(var(--d) * 2); transform-origin: 0 50%; will-change: transform, opacity; }
+.shine, .crease { position: absolute; left: 0; top: -32px; height: 64px; transform-origin: 0 50%; will-change: transform, opacity; }
 .two .shine { --gk: .45; } .shine { width: 190px; background: linear-gradient(90deg, rgb(var(--fold) / .3), rgb(var(--fold) / .1) 9%, rgb(255 255 255 / calc(var(--gloss, .55) * var(--gk, 1))) 24%, rgb(var(--fold) / .02) 42%, rgb(var(--fold) / .1) 62%, transparent); }
 .crease { width: 110px; background: linear-gradient(90deg, rgb(var(--fold) / .42), rgb(var(--fold) / .16) 26%, rgb(var(--fold) / .05) 60%, transparent); }
-.scroll { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: auto; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; } .scroll::-webkit-scrollbar { display: none; } .scroll > .leaf { min-height: auto; }
+.scroll { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: auto; overflow: hidden auto; background: var(--paper); touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; } .scroll::-webkit-scrollbar { display: none; } .scroll > .leaf { min-height: auto; }
+/* سفاري على iOS يعيد touch-action إلى الأصل عند كل عنصر يقبل التمرير، فيُكتب هنا لا على الأب وحده */
+.fit .scroll { overflow: hidden; } @supports (-webkit-touch-callout: none) { .scroll { touch-action: pan-y pinch-zoom; } .fit .scroll { touch-action: pinch-zoom; } }
 .leaf { position: relative; flex: 1 1 0; min-width: 0; min-height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: center; background: var(--paper); }
 /* فاصل خفيف عند ملتقى الصفحتين، وحواف الورق عند الطرف الخارجي */
 .two .leaf::before { content: ""; position: absolute; inset-block: 0; width: 22px; pointer-events: none; }
@@ -181,7 +183,7 @@ input[type=range] { accent-color: var(--turq); width: 100%; height: 32px; }
 /* الصفحة برسم المصحف المطبوع: الرسم فوق مواضع الآيات ولا يعترض الضغط */
 .pg.print { width: var(--gw); } .ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: currentColor; fill-rule: evenodd; stroke: none; } .ink .no { fill: var(--saffron); }
 .print .a { position: absolute; inset-block: 0; border-radius: 0; } .print.open .ln { width: 82%; margin-inline: auto; } .print .a.stop { box-shadow: inset 0 -2px var(--saffron); }
-.pg.hold .ln:not(.sura) { opacity: 0; } .pg.print { animation: inkin .18s ease-out; } @keyframes inkin { from { opacity: 0; } }
+.pg.hold .ln:not(.sura) { opacity: 0; } .pg.fresh { animation: inkin .18s ease-out; } @keyframes inkin { from { opacity: 0; } }
 .a { cursor: pointer; border-radius: .2em; } .a i { font-style: normal; color: var(--saffron); }
 @media (hover: hover) { .a:hover { background: color-mix(in srgb, var(--turq) 9%, transparent); } }
 .a.stop { box-shadow: inset 0 -.09em var(--saffron); border-radius: 0; } .a.sel, .a.lit { background: var(--sel); } .a.flash { animation: flash 2.600s ease-out; } @keyframes flash { 0%, 60% { background: var(--sel); } }

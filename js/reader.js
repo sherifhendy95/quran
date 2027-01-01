@@ -101,15 +101,17 @@ export function redraw(p) {
   if (flip) { late.add(p); return; }
   const list = $$(`.pg[data-p="${p}"]`, box).filter(el => el.classList.contains('print') !== G.ready(p) || el.classList.contains('hold'));
   for (const el of list) el.outerHTML = textHTML(p);
+  if (list.length) $(`.slide.on .pg[data-p="${p}"]`, box)?.classList.add('fresh');
   if (list.length && selected !== null) for (const el of slides.values()) paint(el);
   if (list.length) { paintStop(); paintLit(); }
 }
+const scroller = el => $('.scroll', el);
 function slide(i) {
   let el = slides.get(i);
   if (!el) {
     el = document.createElement('div');
     el.className = 'slide'; el.dataset.i = i; el.inert = true;
-    el.innerHTML = `<div class="scroll">${pagesOf(i).map(leafHTML).join('')}</div>`;
+    el.innerHTML = `<div class="in"><div class="scroll">${pagesOf(i).map(leafHTML).join('')}</div></div>`;
     slides.set(i, el); box.append(el);
     if (selected !== null) paint(el);
     paintLit(el);
@@ -129,11 +131,11 @@ function inkUp() {
 }
 function window_(i) {
   if (!big) ask(i);
-  for (let k = Math.max(0, i - 1); k <= Math.min(count - 1, i + 1); k++) slide(k);
+  slide(i); // المجاورتان تُرسمان بعدها في prepare، واحدة في كل مرة
   for (const [k, el] of slides) {
-    if (Math.abs(k - i) > 2) { el.remove(); slides.delete(k); } else { el.classList.toggle('on', k === i); el.classList.toggle('up', k === i); el.classList.toggle('far', Math.abs(k - i) > 1); el.inert = k !== i; if (k !== i) el.firstChild.scrollTop = 0; }
+    if (Math.abs(k - i) > 2) { el.remove(); slides.delete(k); } else { el.classList.toggle('on', k === i); el.classList.toggle('up', k === i); el.classList.toggle('far', Math.abs(k - i) > 1); el.inert = k !== i; if (k !== i) scroller(el).scrollTop = 0; }
   }
-  clearTimeout(prepTimer); prepTimer = setTimeout(prepare, 60);
+  clearTimeout(prepTimer); prepTimer = setTimeout(prepare, 90);
   inkUp();
 }
 function ribbons() {
@@ -175,6 +177,9 @@ function layout() {
   const vars = { '--gw': `${Math.min((spread ? w / 2 : w) - side * 2, lh * G.WIDE / 33).toFixed(2)}px`, '--pem': pem.toFixed(3), '--fs': `${(big ? S.settings.big : fs).toFixed(3)}px`, '--lh': `${lh.toFixed(3)}px`, '--side': `${side}px`, '--head': `${head}px`, '--foot': `${foot}px`, '--bw': `${Math.min(720, (spread ? w / 2 : w) - side * 2)}px` };
   for (const k in vars) root.style.setProperty(k, vars[k]);
   root.classList.toggle('slim', head === 24); root.classList.toggle('big', big); root.classList.toggle('two', spread);
+  // الصفحة التي تتسع لها الشاشة لا تُمرَّر، فلا يأخذ النظام السحب من التقليب
+  root.classList.toggle('fit', !big && lh * 15 <= free + 1);
+  for (const [k, v] of [['--d', w + h], ['--w', w], ['--h', h]]) box.style.setProperty(k, `${v}px`);
   const key = `${spread}|${big}`;
   if (laid !== key) { laid = key; box.replaceChildren(); slides = new Map(); folds = new Map(); }
   count = spread ? TOTAL_PAGES / 2 : TOTAL_PAGES;
@@ -196,23 +201,31 @@ const smooth = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 -
 function foldTo(dir) {
   const i = cur + dir;
   if (i < 0 || i >= count) return null;
-  const key = `${i}|${dir}`;
+  // في الصفحة الواحدة تتحرك الصفحات المرسومة نفسها، فلا نسخ، والطبقة ورق خالٍ وظل يصلحان لكل تقليب
+  const key = spread ? `${i}|${dir}` : 'one';
   let f = folds.get(key);
   if (!f) {
-    const el = document.createElement('div'), leaf = n => $('.scroll', slide(i)).children[n].cloneNode(true);
-    el.className = 'fold'; el.inert = true; el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = '<div class="cut cn"><div class="in"><div class="sheetp"></div></div></div><i class="crease"></i><div class="cut cf"><div class="in"><div class="sheetp verso"></div></div></div>';
-    const [cn, crease, cf] = el.children, page = $('.sheetp', cn), verso = $('.sheetp', cf), shine = document.createElement('i');
+    const el = document.createElement('div'), leaf = n => scroller(slide(i)).children[n].cloneNode(true);
+    el.className = `fold${spread ? '' : ' one'}`; el.inert = true; el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `${spread ? '<div class="cut cn"><div class="in"><div class="sheetp"></div></div></div>' : ''}<i class="crease"></i><div class="cut cf"><div class="in"><div class="sheetp verso"></div></div></div>`;
+    const cn = $('.cn', el), crease = $('.crease', el), cf = $('.cf', el), verso = $('.verso', el), shine = document.createElement('i');
     // في الصفحتين: ظهر الورقة هو الصفحة المجاورة، وموضعه حيث ستستقر. وفي الصفحة الواحدة ظهرها ورق خالٍ
-    if (spread) { page.dataset.at = dir > 0 ? 'l' : 'r'; verso.dataset.at = dir > 0 ? 'r' : 'l'; page.append(leaf(dir > 0 ? 1 : 0)); verso.append(leaf(dir > 0 ? 0 : 1)); } else { page.dataset.at = 'all'; verso.dataset.at = 'off'; page.append(leaf(0)); }
+    if (spread) { const page = $('.sheetp', cn); page.dataset.at = dir > 0 ? 'l' : 'r'; verso.dataset.at = dir > 0 ? 'r' : 'l'; page.append(leaf(dir > 0 ? 1 : 0)); verso.append(leaf(dir > 0 ? 0 : 1)); } else verso.dataset.at = 'off';
     shine.className = 'shine'; verso.append(shine);
-    el.style.setProperty('--w', `${box.clientWidth}px`); el.style.setProperty('--h', `${box.clientHeight}px`);
-    f = { el, cn, crease, cf, shine, inN: cn.firstChild, inF: cf.firstChild };
+    f = { el, cn, crease, cf, shine, inN: cn?.firstChild, inF: cf.firstChild };
     folds.set(key, f); box.append(el);
   }
   return f;
 }
 function prepare() {
+  clearTimeout(prepTimer);
+  if (!active) return;
+  // الرسم أثناء اللمس أو التقليب يقطع الحركة، فينتظر. والصفحتان المجاورتان لا تُرسمان في لحظة واحدة
+  const k = [cur + 1, cur - 1].find(n => n >= 0 && n < count && !slides.has(n));
+  if (flip || drag || k !== undefined) {
+    if (!flip && !drag) slide(k);
+    prepTimer = setTimeout(prepare, 90); return;
+  }
   const keep = new Set([1, -1].map(foldTo));
   for (const [k, f] of folds) if (!keep.has(f)) { f.el.remove(); folds.delete(k); }
 }
@@ -220,10 +233,12 @@ function prepare() {
 function begin(dir, y) {
   const to = cur + dir;
   if (flip || to < 0 || to >= count) return null;
-  const el = foldTo(dir), W = box.clientWidth, H = box.clientHeight, L = spread ? W / 2 : W;
+  const el = { ...foldTo(dir) }, W = box.clientWidth, H = box.clientHeight, L = spread ? W / 2 : W;
   const back = !spread && dir < 0; // الصفحة السابقة تعود من جهة الكعب فوق الحالية
+  if (!spread) { slide(to); el.cn = slide(back ? to : cur); el.inN = el.cn.firstChild; el.cn.classList.add('top'); if (!back) slide(to).classList.add('under'); } // الورقة التي تنثني
+  G.hush();
   flip = { ...el, dir, to, W, H, L, back, S: L, s: spread ? dir : 1, y0: y, y, u: back ? -L : L, goal: null, raf: 0, timer: 0 };
-  el.el.style.setProperty('--d', `${W + H}px`); el.el.classList.add('moving'); root.classList.add('turning');
+  el.el.classList.add('moving'); root.classList.add('turning');
   draw(flip.u, y);
   return flip;
 }
@@ -240,27 +255,28 @@ function draw(u, y) {
   const out = [nx, ny, -ny, nx, mx, my], keep = [-nx, -ny, ny, -nx, mx, my]; // إطاران على خط الثني: خارجه، وجهة الكعب
   const k = 2 * nx * nx - 1, m = 2 * nx * ny, dot = 2 * (mx * nx + my * ny);
   const turned = [k, m, -m, k, -k * 2 * S + dot * nx, -m * 2 * S + dot * ny]; // انعكاس حول الكعب ثم حول خط الثني
-  const cn = f.back ? keep : out;
+  const cn = spread ? out : keep; // في الصفحتين ما ينكشف، وفي الواحدة ما بقي من الورقة جهة الكعب
   f.cn.style.transform = css(cn); f.inN.style.transform = css(inv(cn));
   const edge = mul(keep, [1, 0, 0, 1, -1, 0]); // بكسل فوق خط الثني حتى لا يظهر بينهما خط فاتح
   f.cf.style.transform = css(edge); f.inF.style.transform = css(mul(inv(edge), turned));
   const roll = Math.min(1, .25 + 1.5 * Math.min(t, 1 - t)), on = Math.min(1, t * 9), off = Math.min(1, (1 - t) * 7);
+  const tall = (f.W + f.H) / 32; // الظلان صورتان قصيرتان تُمدّان بطول الورقة
   const left = spread ? (f.dir > 0 ? S : 0) : S;
-  f.shine.style.transform = css(mul([1, 0, 0, 1, -left, 0], mul(inv(turned), mul(edge, [roll, 0, 0, 1, 0, 0]))));
+  f.shine.style.transform = css(mul([1, 0, 0, 1, -left, 0], mul(inv(turned), mul(edge, [roll, 0, 0, tall, 0, 0]))));
   f.shine.style.opacity = off;
-  f.crease.style.transform = css(mul(out, [roll, 0, 0, 1, 0, 0])); f.crease.style.opacity = on * off;
+  f.crease.style.transform = css(mul(out, [roll, 0, 0, tall, 0, 0])); f.crease.style.opacity = on * off;
 }
 function clear() {
   const f = flip; if (!f) return;
   cancelAnimationFrame(f.raf); clearTimeout(f.timer); flip = null;
   if (late.size) { const list = late; late = new Set(); setTimeout(() => list.forEach(redraw)); }
-  f.el.classList.remove('moving'); root.classList.remove('turning');
+  f.el.classList.remove('moving'); f.cn.classList.remove('top'); slides.get(f.to)?.classList.remove('under'); root.classList.remove('turning');
   for (const e of [f.cn, f.inN, f.cf, f.inF, f.shine, f.crease]) e.style.transform = e.style.opacity = '';
 }
 // يكمل الحركة بعد الإفلات أو النقر. النقر يبدأ بهدوء وينتهي بهدوء، والإفلات يكمل سرعة الإصبع
 function glide(goal, v = null) {
   const f = flip, u0 = f.u, y0 = f.y, u1 = (goal === 1) === f.back ? f.L : -f.L, far = Math.abs(u1 - u0) / (2 * f.L);
-  const ms = Math.max(260, (spread ? 950 : 800) * (v === null ? far : far ** .7) / (1 + Math.min(2, Math.abs(v ?? 0)) * .25));
+  const ms = Math.max(260, (spread ? 950 : f.W < 600 ? 620 : 800) * (v === null ? far : far ** .7) / (1 + Math.min(2, Math.abs(v ?? 0)) * .25));
   let start = null;
   f.goal = goal;
   const tick = (now) => {
@@ -294,16 +310,19 @@ function follow(e) {
 /* ---------- السحب ---------- */
 let drag = null, swallow = false;
 box.addEventListener('pointerdown', (e) => {
-  swallow = false;
+  if (drag && !e.isPrimary) { drag.multi = true; return; } // إصبعان: تكبير لا تقليب
+  swallow = false; G.hush();
   if (flip?.goal === 1) finish();
-  if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0) || drag) return;
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, lx: e.clientX, lt: e.timeStamp, v: 0 };
+  if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (drag?.on) finish(); // لمسة سابقة لم يصل خبر نهايتها، فلا تعطّل ما بعدها
+  drag = { id: e.pointerId, x0: e.clientX, x: e.clientX, y: e.clientY, on: false, lx: e.clientX, lt: e.timeStamp, v: 0 };
 });
 box.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.on) {
-    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+    // الصفحة التي لا تُمرَّر تقبل السحب المائل، فالإبهام يرسم قوسًا
+    if (root.classList.contains('fit')) { if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy) * .5) return; } else if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
     if (Math.abs(dx) < 10) return;
     finish();
     drag.on = true; swallow = true; drag.dir = dx > 0 ? 1 : -1; drag.x = e.clientX; // السحب لليمين يفتح الصفحة التالية
@@ -319,11 +338,13 @@ const drop = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const d = drag; drag = null;
   if (!d.on) return;
-  const dx = (e.clientX - d.x) * d.dir, v = d.v * d.dir, go = e.type === 'pointerup' && (v > .25 || (dx > box.clientWidth * .22 && v > -.15));
+  const dx = ((e.type === 'pointerup' ? e.clientX : d.lx) - d.x) * d.dir, v = d.v * d.dir, edge = Math.min(d.x0, innerWidth - d.x0) < 24;
+  // قد يقطع النظام اللمس والصفحة في منتصفها، فيُحكم عليها كالإفلات. إلا من حافة الشاشة فهي إيماءة الرجوع
+  const go = !d.multi && (e.type === 'pointerup' || !edge) && (v > .25 || (dx > box.clientWidth * .22 && v > -.15));
   if (d.f && flip === d.f) glide(go ? 1 : 0, v);
   else if (d.flat && go) step(d.dir);
 };
-box.addEventListener('pointerup', drop); box.addEventListener('pointercancel', drop);
+addEventListener('pointerup', drop); addEventListener('pointercancel', drop); // على النافذة، فقد يُستبدل ما تحت الإصبع أثناء اللمس
 box.addEventListener('dragstart', e => e.preventDefault());
 let wheelAt = 0, wheelSum = 0;
 box.addEventListener('wheel', (e) => {
@@ -464,7 +485,7 @@ function showPulse() {
   if (pulse === null || !active || !el) return;
   const els = $$(`[data-a="${pulse}"]`, el);
   if (pulse !== lit) els.forEach((e) => { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); });
-  if (els[0]) { reveal(els[0], el.firstChild); pulse = null; }
+  if (els[0]) { reveal(els[0], scroller(el)); pulse = null; }
 }
 // تمرير رأسي داخل الصفحة فقط إن كانت أطول من الشاشة
 function reveal(e, el) {
